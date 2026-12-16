@@ -13,12 +13,12 @@ Sailwind is mostly limited by the processor, so that is where the savings are:
 
 Each change has its own setting, in the mod's config file or in game with a BepInEx configuration manager.
 
+AI Tools were used in the development of this mod.
+
 ## Installation
 
-Put `SailwindPerformance.dll` in `Sailwind/BepInEx/plugins/SailwindPerformance/`.
+Unzip `SailwindPerformance.zip` into `Sailwind/BepInEx/plugins/`.
 
 ## License
-
-AI Tools were used in the development of this mod.
 
 [MIT](LICENSE)

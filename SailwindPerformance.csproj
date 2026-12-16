@@ -86,6 +86,9 @@
     <None Include="README.md" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <Target Name="CreateReleaseZip" AfterTargets="Build">
+    <Exec Command="&quot;$(SystemRoot)\System32\WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -ExecutionPolicy Bypass -File &quot;$(ProjectDir)CreateZip.ps1&quot; -TargetPath &quot;$(TargetPath)&quot; -ProjectDir &quot;$(MSBuildProjectDirectory)&quot;" />
+  </Target>
   <PropertyGroup>
     <PostBuildEvent>xcopy "$(TargetDir)$(TargetName).dll" "D:\Program Files (x86)\Steam\steamapps\common\Sailwind\BepInEx\plugins\SailwindPerformance\" /Y</PostBuildEvent>
   </PropertyGroup>
