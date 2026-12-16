@@ -19,4 +19,6 @@ Put `SailwindPerformance.dll` in `Sailwind/BepInEx/plugins/SailwindPerformance/`
 
 ## License
 
+AI Tools were used in the development of this mod.
+
 [MIT](LICENSE)
