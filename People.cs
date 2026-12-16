@@ -1,0 +1,406 @@
+using HarmonyLib;
+using PsychoticLab;
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using UnityEngine;
+
+namespace SailwindPerformance
+{
+    /// <summary>
+    /// The game's people are put together from 13 to 17 meshes each, and each is moved, sorted and drawn by itself, though
+    /// all wear one material. This makes one mesh of each person. The parts stay as they are, switched on for anyone who
+    /// looks, but in a level of detail that is never reached, with the whole person in the one below it.
+    /// </summary>
+    internal static class People
+    {
+        // No real level of detail is this near; it also marks a group as ours when a person has been copied.
+        private const float Never = 4321f;
+        internal const string MergedName = "SP whole person";
+
+        private sealed class Person
+        {
+            internal int Id;
+            internal CharacterCustomizer Root;
+            internal LODGroup Lod;
+            internal SkinnedMeshRenderer Whole;
+            internal Mesh Mesh;
+            internal Material Material;
+            internal float Height;
+            internal readonly List<SkinnedMeshRenderer> Parts = new List<SkinnedMeshRenderer>();
+            internal readonly List<Mesh> Meshes = new List<Mesh>();
+        }
+
+        private static readonly Dictionary<int, Person> Known = new Dictionary<int, Person>();
+        private static readonly List<Person> All = new List<Person>();
+        private static readonly Queue<KeyValuePair<int, CharacterCustomizer>> Waiting = new Queue<KeyValuePair<int, CharacterCustomizer>>();
+        private static readonly HashSet<int> Queued = new HashSet<int>();
+        // Those who could not be merged, and when to try again.
+        private static readonly Dictionary<int, float> Refused = new Dictionary<int, float>();
+        // Those who have just changed, to be looked at again without waiting for the walk to come round.
+        private static readonly List<CharacterCustomizer> Again = new List<CharacterCustomizer>();
+        private static readonly List<SkinnedMeshRenderer> Found = new List<SkinnedMeshRenderer>();
+        private static readonly MeshReader Reader = new MeshReader();
+        private static IEnumerator _merge;
+        private static int _check;
+        private static float _height;
+        private static FieldInfo _template;
+        private static bool _templateLooked;
+
+        internal static int Count => All.Count;
+
+        internal static void Install(Harmony harmony)
+        {
+            // Player Model dresses its bodies, the crew's too, by switching parts: undo the merge first, then look again.
+            Type looks = AccessTools.TypeByName("SailwindPlayerModel.PlayerAppearance");
+            if (looks == null) return;
+            foreach (MethodInfo m in AccessTools.GetDeclaredMethods(looks))
+            {
+                if (m.Name != "Apply" && m.Name != "ApplyLive") continue;
+                ParameterInfo[] p = m.GetParameters();
+                if (p.Length == 0) continue;
+                if (p[0].ParameterType == typeof(GameObject)) harmony.Patch(m, new HarmonyMethod(typeof(People), nameof(BeforeBody)));
+                else if (p[0].ParameterType == typeof(CharacterCustomizer)) harmony.Patch(m, new HarmonyMethod(typeof(People), nameof(BeforeCustomizer)));
+            }
+        }
+
+        private static void BeforeBody(GameObject __0)
+        {
+            if (__0) BeforeCustomizer(__0.GetComponentInChildren<CharacterCustomizer>(true));
+        }
+
+        private static void BeforeCustomizer(CharacterCustomizer __0)
+        {
+            if (!__0) return;
+            Person person;
+            if (Known.TryGetValue(__0.GetInstanceID(), out person)) Undo(person);
+            else DropCopy(__0);
+            Refused[__0.GetInstanceID()] = Time.unscaledTime + 1f;   // the parts change over the next frames
+        }
+
+        /// <summary>Called for everyone met on the walk through the world.</summary>
+        internal static void Meet(CharacterCustomizer who)
+        {
+            int id = who.GetInstanceID();
+            float until;
+            if (Known.ContainsKey(id) || Queued.Contains(id)) return;
+            if (Refused.TryGetValue(id, out until) && Time.unscaledTime < until) return;
+            Queued.Add(id);
+            Waiting.Enqueue(new KeyValuePair<int, CharacterCustomizer>(id, who));
+        }
+
+        internal static bool IsMerged(Renderer part) => part && part.name == MergedName;
+
+        internal static void Update(float smallest)
+        {
+            if (!Plugin.MergePeople.Value)
+            {
+                if (All.Count > 0 || Waiting.Count > 0) Clear();
+                return;
+            }
+            _height = Mathf.Max(smallest, 0.00001f);
+            for (int i = Again.Count - 1; i >= 0; i--)
+            {
+                CharacterCustomizer who = Again[i];
+                float until;
+                if (who && Refused.TryGetValue(who.GetInstanceID(), out until) && Time.unscaledTime < until) continue;
+                Again.RemoveAt(i);
+                if (who && who.gameObject.activeInHierarchy) Meet(who);
+            }
+            if (Waiting.Count > 0 && Ready()) Step();
+            for (int i = All.Count - 1; i >= 0; i--)
+            {
+                Person p = All[i];
+                if (!p.Root || !p.Whole || !p.Lod)
+                {
+                    Forget(p);
+                    continue;
+                }
+                // Whoever hides or shows a person does it to the parts.
+                bool on = p.Parts[0] && p.Parts[0].enabled;
+                if (p.Whole.enabled != on) p.Whole.enabled = on;
+            }
+            if (All.Count == 0) return;
+            if (++_check >= All.Count) _check = 0;
+            Person one = All[_check];
+            if (Changed(one)) Undo(one);
+            else if (one.Height != _height) SetLevels(one);
+        }
+
+        internal static void Clear()
+        {
+            while (All.Count > 0) Undo(All[All.Count - 1]);
+            Again.Clear();
+            Waiting.Clear();
+            Queued.Clear();
+            Refused.Clear();
+            _merge = null;
+            Reader.Destroy();
+        }
+
+        // Player Model keeps one person as the pattern for every body it makes; let it take an untouched one.
+        private static bool Ready()
+        {
+            if (!_templateLooked)
+            {
+                _templateLooked = true;
+                Type t = AccessTools.TypeByName("SailwindPlayerModel.BodyTemplate");
+                _template = t != null ? AccessTools.Field(t, "_template") : null;
+            }
+            return _template == null || _template.GetValue(null) as GameObject;
+        }
+
+        // ---------------------------------------------------------------- merging, a little each frame
+
+        private static void Step()
+        {
+            KeyValuePair<int, CharacterCustomizer> next = Waiting.Peek();
+            bool more = false;
+            try
+            {
+                if (_merge == null) _merge = Merge(next.Key, next.Value);
+                more = _merge.MoveNext();
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("Could not merge a person: " + e);
+                Refused[next.Key] = float.MaxValue;
+            }
+            if (more) return;
+            _merge = null;
+            Waiting.Dequeue();
+            Queued.Remove(next.Key);
+        }
+
+        private static IEnumerator Merge(int id, CharacterCustomizer who)
+        {
+            if (!who || !who.gameObject.activeInHierarchy) yield break;
+            DropCopy(who);
+            if (who.GetComponent<LODGroup>()) { Refused[id] = float.MaxValue; yield break; }
+
+            List<SkinnedMeshRenderer> parts = Worn(who);
+            if (parts.Count < 4) { Refused[id] = Time.unscaledTime + 30f; yield break; }
+            var sources = new List<MeshReader.Part>();
+            foreach (SkinnedMeshRenderer r in parts)
+            {
+                if (!r || !r.sharedMesh) yield break;
+                Mesh mesh = r.sharedMesh;
+                if (!Reader.Has(mesh))
+                {
+                    IEnumerator read = Reader.Read(r);
+                    while (read.MoveNext()) yield return null;
+                    yield return null;
+                }
+                MeshReader.Part part = Reader.Get(mesh);
+                if (part == null) { Refused[id] = float.MaxValue; yield break; }
+                sources.Add(part);
+            }
+            // Dressed differently in the meantime: again later.
+            if (!who || !who.gameObject.activeInHierarchy || !Worn(who).SequenceEqual(parts)) yield break;
+            for (int i = 0; i < parts.Count; i++)
+                if (parts[i].sharedMesh != sources[i].Source) yield break;
+
+            SkinnedMeshRenderer like = parts[0];
+            var person = new Person { Id = id, Root = who, Material = like.sharedMaterial };
+            person.Parts.AddRange(parts);
+            person.Meshes.AddRange(sources.Select(s => s.Source));
+            Transform[] bones;
+            person.Mesh = Build(parts, sources, out bones);
+            Transform hips = bones.FirstOrDefault(b => b.name == "Hips") ?? like.rootBone;
+            if (!hips)
+            {
+                UnityEngine.Object.Destroy(person.Mesh);
+                Refused[id] = float.MaxValue;
+                yield break;
+            }
+
+            var holder = new GameObject(MergedName) { layer = like.gameObject.layer };
+            holder.transform.SetParent(who.transform, false);
+            SkinnedMeshRenderer whole = person.Whole = holder.AddComponent<SkinnedMeshRenderer>();
+            whole.sharedMesh = person.Mesh;
+            whole.bones = bones;
+            whole.rootBone = hips;
+            whole.sharedMaterial = person.Material;
+            whole.quality = like.quality;
+            whole.shadowCastingMode = like.shadowCastingMode;
+            whole.receiveShadows = like.receiveShadows;
+            whole.lightProbeUsage = like.lightProbeUsage;
+            whole.reflectionProbeUsage = like.reflectionProbeUsage;
+            whole.probeAnchor = like.probeAnchor;
+            whole.motionVectorGenerationMode = like.motionVectorGenerationMode;
+            whole.skinnedMotionVectors = like.skinnedMotionVectors;
+            whole.allowOcclusionWhenDynamic = like.allowOcclusionWhenDynamic;
+            whole.updateWhenOffscreen = false;
+            whole.enabled = like.enabled;
+            // Room for any pose, arms over the head or lying in a bunk.
+            whole.localBounds = new Bounds(Vector3.zero, Vector3.one * (2.8f / Mathf.Max(0.0001f, Largest(hips.lossyScale))));
+
+            foreach (SkinnedMeshRenderer r in parts) TinyThings.Release(r);
+            person.Lod = who.gameObject.AddComponent<LODGroup>();
+            person.Lod.localReferencePoint = who.transform.InverseTransformPoint(hips.position);
+            person.Lod.size = 1.8f / Mathf.Max(0.0001f, Largest(who.transform.lossyScale));
+            SetLevels(person);
+            Known[id] = person;
+            All.Add(person);
+        }
+
+        private static void SetLevels(Person p)
+        {
+            p.Height = _height;
+            float size = p.Lod.size;
+            Vector3 centre = p.Lod.localReferencePoint;
+            p.Lod.SetLODs(new[]
+            {
+                new LOD(Never, p.Parts.Where(r => r).Cast<Renderer>().ToArray()),
+                new LOD(_height, new Renderer[] { p.Whole }),
+            });
+            p.Lod.size = size;
+            p.Lod.localReferencePoint = centre;
+        }
+
+        // What a person has on: the plain parts of one material. Anything odd is left as it is.
+        private static List<SkinnedMeshRenderer> Worn(CharacterCustomizer who)
+        {
+            who.GetComponentsInChildren(false, Found);
+            List<SkinnedMeshRenderer> plain = Found.Where(r => r.sharedMesh && r.enabled && !IsMerged(r) && !r.HasPropertyBlock()
+                && r.sharedMaterial && r.sharedMaterials.Length == 1 && r.sharedMesh.subMeshCount == 1 && r.sharedMesh.blendShapeCount == 0
+                && !r.GetComponent<Cloth>() && !r.GetComponent<GoPointerButton>()).ToList();
+            if (plain.Count == 0) return plain;
+            Material common = plain.GroupBy(r => r.sharedMaterial).OrderByDescending(g => g.Count()).First().Key;
+            int layer = plain[0].gameObject.layer;
+            return plain.Where(r => r.sharedMaterial == common && r.gameObject.layer == layer).ToList();
+        }
+
+        private static bool Changed(Person p)
+        {
+            if (!p.Root.gameObject.activeInHierarchy) return false;
+            int worn = 0;
+            p.Root.GetComponentsInChildren(false, Found);
+            foreach (SkinnedMeshRenderer r in Found)
+                if (r != p.Whole && r.sharedMaterial == p.Material && r.sharedMesh && !r.HasPropertyBlock()) worn++;
+            if (worn != p.Parts.Count) return true;
+            bool on = p.Parts[0].enabled;
+            for (int i = 0; i < p.Parts.Count; i++)
+            {
+                SkinnedMeshRenderer r = p.Parts[i];
+                if (!r || !r.gameObject.activeInHierarchy || r.enabled != on || r.sharedMesh != p.Meshes[i] || r.sharedMaterial != p.Material || r.HasPropertyBlock())
+                    return true;
+            }
+            int layer = p.Parts[0].gameObject.layer;
+            if (p.Whole.gameObject.layer != layer) p.Whole.gameObject.layer = layer;
+            if (p.Whole.shadowCastingMode != p.Parts[0].shadowCastingMode) p.Whole.shadowCastingMode = p.Parts[0].shadowCastingMode;
+            return false;
+        }
+
+        // The parts are drawn again at once.
+        private static void Undo(Person p)
+        {
+            if (p.Lod) UnityEngine.Object.DestroyImmediate(p.Lod);
+            if (p.Whole) UnityEngine.Object.DestroyImmediate(p.Whole.gameObject);
+            Refused[p.Id] = Time.unscaledTime + 1f;
+            if (p.Root) Again.Add(p.Root);
+            Forget(p);
+        }
+
+        private static void Forget(Person p)
+        {
+            All.Remove(p);
+            Known.Remove(p.Id);
+            if (p.Mesh) UnityEngine.Object.Destroy(p.Mesh);
+        }
+
+        // Someone copied from a merged person has our pieces, which nobody looks after.
+        private static void DropCopy(CharacterCustomizer who)
+        {
+            Transform whole = who.transform.Find(MergedName);
+            var group = who.GetComponent<LODGroup>();
+            if (group)
+            {
+                // A copied group may have had its odd height put right, so the mesh beside it tells as well.
+                LOD[] levels = group.GetLODs();
+                if (whole || levels.Length > 0 && levels[0].screenRelativeTransitionHeight > 1f) UnityEngine.Object.DestroyImmediate(group);
+            }
+            if (whole) UnityEngine.Object.DestroyImmediate(whole.gameObject);
+        }
+
+        private static Mesh Build(List<SkinnedMeshRenderer> parts, List<MeshReader.Part> sources, out Transform[] bones)
+        {
+            int vertices = sources.Sum(s => s.Vertices.Length), corners = sources.Sum(s => s.Triangles.Length);
+            var positions = new Vector3[vertices];
+            var normals = new Vector3[vertices];
+            var uv = new Vector2[vertices];
+            var weights = new BoneWeight[vertices];
+            var triangles = new int[corners];
+            Vector4[] tangents = sources.All(s => s.Tangents != null) ? new Vector4[vertices] : null;
+            Color32[] colours = sources.Any(s => s.Colours != null) ? new Color32[vertices] : null;
+            Vector2[] uv2 = sources.Any(s => s.Uv2 != null) ? new Vector2[vertices] : null;
+            var all = new List<Transform>();
+            var poses = new List<Matrix4x4>();
+            int v = 0, c = 0;
+            for (int p = 0; p < parts.Count; p++)
+            {
+                MeshReader.Part s = sources[p];
+                // Parts share bones; the same bone bound another way counts as another.
+                Transform[] own = parts[p].bones;
+                var map = new int[s.Bindposes.Length];
+                for (int b = 0; b < map.Length; b++)
+                {
+                    int at = -1;
+                    for (int i = 0; i < all.Count && at < 0; i++)
+                        if (all[i] == own[b] && Alike(poses[i], s.Bindposes[b])) at = i;
+                    if (at < 0)
+                    {
+                        at = all.Count;
+                        all.Add(own[b]);
+                        poses.Add(s.Bindposes[b]);
+                    }
+                    map[b] = at;
+                }
+                int n = s.Vertices.Length;
+                Array.Copy(s.Vertices, 0, positions, v, n);
+                Array.Copy(s.Normals, 0, normals, v, n);
+                Array.Copy(s.Uv, 0, uv, v, n);
+                if (tangents != null) Array.Copy(s.Tangents, 0, tangents, v, n);
+                if (uv2 != null && s.Uv2 != null) Array.Copy(s.Uv2, 0, uv2, v, n);
+                for (int i = 0; i < n; i++)
+                {
+                    if (colours != null) colours[v + i] = s.Colours != null ? s.Colours[i] : new Color32(255, 255, 255, 255);
+                    BoneWeight w = s.Weights[i];
+                    w.boneIndex0 = map[w.boneIndex0];
+                    w.boneIndex1 = map[w.boneIndex1];
+                    w.boneIndex2 = map[w.boneIndex2];
+                    w.boneIndex3 = map[w.boneIndex3];
+                    weights[v + i] = w;
+                }
+                for (int i = 0; i < s.Triangles.Length; i++) triangles[c + i] = s.Triangles[i] + v;
+                v += n;
+                c += s.Triangles.Length;
+            }
+            var mesh = new Mesh { name = MergedName };
+            if (vertices > 65535) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            mesh.vertices = positions;
+            mesh.normals = normals;
+            if (tangents != null) mesh.tangents = tangents;
+            mesh.uv = uv;
+            if (uv2 != null) mesh.uv2 = uv2;
+            if (colours != null) mesh.colors32 = colours;
+            mesh.boneWeights = weights;
+            mesh.bindposes = poses.ToArray();
+            mesh.triangles = triangles;
+            mesh.UploadMeshData(true);
+            bones = all.ToArray();
+            return mesh;
+        }
+
+        private static bool Alike(Matrix4x4 a, Matrix4x4 b)
+        {
+            for (int i = 0; i < 16; i++)
+                if (Mathf.Abs(a[i] - b[i]) > (i >= 12 ? 0.01f : 0.0005f)) return false;
+            return true;
+        }
+
+        private static float Largest(Vector3 v) => Mathf.Max(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
+    }
+}
