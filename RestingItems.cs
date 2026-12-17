@@ -1,3 +1,4 @@
+using cakeslice;
 using Crest;
 using HarmonyLib;
 using System;
@@ -19,6 +20,7 @@ namespace SailwindPerformance
             internal ShipItem Item;
             internal ItemRigidbody Mover;
             internal Rigidbody Body;
+            internal Outline Outline;
             internal Behaviour[] Scripts;     // switched off while it rests
             internal bool[] Off;
             internal bool Resting, Sold, Nailed, Attached;
@@ -54,6 +56,13 @@ namespace SailwindPerformance
             var wakeItem = new HarmonyMethod(typeof(RestingItems), nameof(WakeItem)) { priority = Priority.First };
             foreach (string name in new[] { "Sell", "OnPickup", "OnDrop", "DestroyItem" })
                 harmony.Patch(AccessTools.Method(typeof(ShipItem), name), wakeItem);
+            // After sleep the outline camera comes back on, which lights up everything there is. Each thing's own script puts
+            // its outline out again, so none may be resting then.
+            harmony.Patch(AccessTools.Method(typeof(OutlineEffect), "OnEnable"), postfix: new HarmonyMethod(typeof(RestingItems), nameof(Clear)));
+            if (Plugin.Generation < 2) return;
+            // Hot reloaded: those already in the world have started. One without a body has not yet.
+            foreach (ItemRigidbody mover in Resources.FindObjectsOfTypeAll<ItemRigidbody>())
+                if (mover.gameObject.scene.IsValid() && mover.GetBody()) Started(mover);
         }
 
         internal static void Clear()
@@ -128,7 +137,14 @@ namespace SailwindPerformance
                 t.Still = Time.time;
                 return;
             }
-            if (away > Near * Near && Time.time - t.Still > StillFor && t.Mover.enabled) Rest(t, item, mover);
+            if (away > Near * Near && Time.time - t.Still > StillFor && t.Mover.enabled && !IsLit(t)) Rest(t, item, mover);
+        }
+
+        // Its outline would stay on while it rests.
+        private static bool IsLit(Thing t)
+        {
+            if (!t.Outline) t.Outline = t.Item.GetComponent<Outline>();
+            return t.Outline && t.Outline.enabled;
         }
 
         // Lying still: nobody holds it, it is not in a slot, a crate or a stove, its body sleeps, and neither it nor its body

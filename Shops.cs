@@ -23,8 +23,14 @@ namespace SailwindPerformance
         internal static int Count => Places.Count;
         internal static int RestingCount => Resting.Count;
 
-        internal static void Install(Harmony harmony) =>
+        internal static void Install(Harmony harmony)
+        {
             harmony.Patch(AccessTools.Method(typeof(ShopItemSpawner), "Start"), postfix: new HarmonyMethod(typeof(Shops), nameof(Started)));
+            if (Plugin.Generation < 2) return;
+            // Hot reloaded: those already in the world have started.
+            foreach (ShopItemSpawner place in Resources.FindObjectsOfTypeAll<ShopItemSpawner>())
+                if (place.gameObject.scene.IsValid()) Started(place);
+        }
 
         private static void Started(ShopItemSpawner __instance)
         {

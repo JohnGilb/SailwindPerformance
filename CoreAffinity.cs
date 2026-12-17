@@ -31,7 +31,7 @@ namespace SailwindPerformance
                 ulong mask = Choose(system, out why);
                 if (mask == 0UL)
                 {
-                    if (_changed) { SetProcessAffinityMask(self, new UIntPtr(_original)); _changed = false; }
+                    Restore();
                     Plugin.Log.LogInfo("Cores: left as they are (" + why + ").");
                     return;
                 }
@@ -40,6 +40,13 @@ namespace SailwindPerformance
                 Plugin.Log.LogInfo("Cores: using 0x" + mask.ToString("X") + " (" + why + ").");
             }
             catch (Exception e) { Plugin.Log.LogWarning("Cores: left as they are: " + e.Message); }
+        }
+
+        internal static void Restore()
+        {
+            if (!_changed) return;
+            SetProcessAffinityMask(GetCurrentProcess(), new UIntPtr(_original));
+            _changed = false;
         }
 
         private static ulong Choose(ulong system, out string why)

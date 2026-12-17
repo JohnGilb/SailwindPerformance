@@ -17,7 +17,14 @@ namespace SailwindPerformance
         public const string PLUGIN_NAME = "Sailwind Performance";
         public const string PLUGIN_VERSION = "1.2.0";
 
+        public static Plugin Instance { get; private set; }
         public static BepInEx.Logging.ManualLogSource Log;
+
+        /// <summary>1 for the copy BepInEx loaded; the Virtual Crew harness sets 2, 3, ... on each hot-reloaded copy before it starts.</summary>
+        internal static int Generation = 1;
+
+        /// <summary>Parts that were left out ("part: message"). The rest of the mod still runs.</summary>
+        internal static readonly List<string> PatchFailures = new List<string>();
 
         public static ConfigEntry<CoreMode> Cores;
         public static ConfigEntry<string> CustomCores;
@@ -30,9 +37,11 @@ namespace SailwindPerformance
         public static ConfigEntry<bool> RestShops;
 
         private Harmony _harmony;
+        private bool _stopped;
 
         private void Awake()
         {
+            Instance = this;
             Log = Logger;
 
             Cores = Config.Bind("Processor", "Cores", CoreMode.Auto, new ConfigDescription(
@@ -80,7 +89,11 @@ namespace SailwindPerformance
         private static void Install(string what, Action install)
         {
             try { install(); }
-            catch (Exception e) { Log.LogError("Left out " + what + ": " + (e.InnerException ?? e)); }
+            catch (Exception e)
+            {
+                PatchFailures.Add(what + ": " + (e.InnerException ?? e).Message);
+                Log.LogError("Left out " + what + ": " + (e.InnerException ?? e));
+            }
         }
 
         private float _nextCameraCheck;
@@ -88,6 +101,7 @@ namespace SailwindPerformance
 
         private void Update()
         {
+            if (_stopped) return;
             if (!_peopleInstalled)
             {
                 _peopleInstalled = true;   // by the first frame every other mod is there
@@ -103,16 +117,46 @@ namespace SailwindPerformance
             OutlinePass.UpdatePaintCamera();
         }
 
-        private void OnDestroy()
+        private void OnDestroy() => Stop();
+
+        /// <summary>
+        /// Stops this copy of the mod and puts everything back as the game has it. Used by the Virtual Crew harness's hot
+        /// reload; returns what was done.
+        /// </summary>
+        internal List<string> Teardown()
         {
-            _harmony?.UnpatchSelf();
-            OutlinePass.RestorePaintCamera();
-            TinyThings.Clear();
-            People.Clear();
-            RestingItems.Clear();
-            Shops.Clear();
-            Crates.Clear();
-            Ropes.Clear();
+            List<string> report = Stop();
+            if (Instance == this) Instance = null;
+            Destroy(this);
+            return report;
+        }
+
+        private List<string> Stop()
+        {
+            var report = new List<string>();
+            if (_stopped) return report;
+            _stopped = true;
+            Undo(report, "patches", () => _harmony?.UnpatchSelf());
+            Undo(report, "paint camera", OutlinePass.RestorePaintCamera);
+            Undo(report, "tiny things", TinyThings.Clear);
+            Undo(report, "people", People.Clear);
+            Undo(report, "resting items", RestingItems.Clear);
+            Undo(report, "shops", Shops.Clear);
+            Undo(report, "crates", Crates.Clear);
+            Undo(report, "ropes", Ropes.Clear);
+            Undo(report, "cores", CoreAffinity.Restore);
+            return report;
+        }
+
+        // One at a time, so a failure does not leave the rest in place.
+        private static void Undo(List<string> report, string what, Action undo)
+        {
+            try { undo(); report.Add("undid " + what); }
+            catch (Exception e)
+            {
+                report.Add(what + " failed: " + e.Message);
+                Log.LogError("Could not undo " + what + ": " + e);
+            }
         }
     }
 }

@@ -86,7 +86,7 @@
     <None Include="README.md" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
-  <Target Name="CreateReleaseZip" AfterTargets="Build">
+  <Target Name="CreateReleaseZip" AfterTargets="Build" Condition="'$(SkipReleaseZip)' != 'true'">
     <Exec Command="&quot;$(SystemRoot)\System32\WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -ExecutionPolicy Bypass -File &quot;$(ProjectDir)CreateZip.ps1&quot; -TargetPath &quot;$(TargetPath)&quot; -ProjectDir &quot;$(MSBuildProjectDirectory)&quot;" />
   </Target>
   <PropertyGroup>
