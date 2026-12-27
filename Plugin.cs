@@ -40,6 +40,7 @@ namespace SailwindPerformance
         public static ConfigEntry<bool> SteadyIslands;
         public static ConfigEntry<bool> NearSeaFloor;
         public static ConfigEntry<bool> LateOcean;
+        public static ConfigEntry<bool> SkipSunkenLand;
 
         private Harmony _harmony;
         private bool _stopped;
@@ -88,6 +89,9 @@ namespace SailwindPerformance
             LateOcean = Config.Bind("Rendering", "Ocean with the drawing", true, new ConfigDescription(
                 "Hands the ocean's work to the graphics card when the camera starts to draw rather than among the scripts, so Unity " +
                 "brings what moved up to date once a frame, not twice. The sea looks the same."));
+            SkipSunkenLand = Config.Bind("Rendering", "Skip sunken land", true, new ConfigDescription(
+                "The game lowers far islands deep into the sea, out of sight, but their ground is still got ready for drawing every frame. " +
+                "This switches it off until the island comes up again. You can walk on it all the same."));
             CoreAffinity.Apply();
             Cores.SettingChanged += (s, e) => CoreAffinity.Apply();
             CustomCores.SettingChanged += (s, e) => CoreAffinity.Apply();
@@ -103,6 +107,7 @@ namespace SailwindPerformance
             Install("crates", () => Crates.Install(_harmony));
             Install("sea floor", () => SeaFloor.Install(_harmony));
             Install("ocean timing", () => OceanTiming.Install(_harmony));
+            Install("sunken land", () => SunkenLand.Install(_harmony));
             Install("far islands", () => FarIslands.Install(_harmony));
 
             bool jobs = Array.Exists(Environment.GetCommandLineArgs(), a => a.Equals("-force-gfx-jobs", StringComparison.OrdinalIgnoreCase));
@@ -133,6 +138,7 @@ namespace SailwindPerformance
                 Install("Cape Mercy", () => FarIslands.InstallCapeMercy(_harmony));
             }
             TinyThings.Update();
+            SunkenLand.Update();
             RestingItems.Update();
             Shops.Update();
             Crates.Update();
@@ -174,6 +180,7 @@ namespace SailwindPerformance
             Undo(report, "ropes", Ropes.Clear);
             Undo(report, "far islands", FarIslands.Clear);
             Undo(report, "sea floor", SeaFloor.Clear);
+            Undo(report, "sunken land", SunkenLand.Clear);
             Undo(report, "ocean timing", OceanTiming.Clear);
             Undo(report, "cores", CoreAffinity.Restore);
             return report;

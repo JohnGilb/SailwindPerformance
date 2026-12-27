@@ -49,6 +49,10 @@
       <HintPath>D:\Program Files (x86)\Steam\steamapps\common\Sailwind\Sailwind_Data\Managed\UnityEngine.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="UnityEngine.TerrainModule">
+      <HintPath>D:\Program Files (x86)\Steam\steamapps\common\Sailwind\Sailwind_Data\Managed\UnityEngine.TerrainModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
     <Reference Include="Crest">
       <HintPath>D:\Program Files (x86)\Steam\steamapps\common\Sailwind\Sailwind_Data\Managed\Crest.dll</HintPath>
       <Private>False</Private>
@@ -85,6 +89,7 @@
     <Compile Include="Crates.cs" />
     <Compile Include="FarIslands.cs" />
     <Compile Include="SeaFloor.cs" />
+    <Compile Include="SunkenLand.cs" />
     <Compile Include="OceanTiming.cs" />
   </ItemGroup>
   <ItemGroup>

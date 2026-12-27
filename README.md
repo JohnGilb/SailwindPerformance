@@ -12,6 +12,7 @@ Sailwind is mostly limited by the processor, so that is where the savings are:
 - **Ropes:** works out a rope's shape only when one of its ends has moved, and less often for ropes out of sight.
 - **Items, shops and crates:** lets things that are lying still, on land or aboard, stop checking every frame whether they have moved.
 - **Far islands:** moves an island on the horizon only when the difference would show, not with every bob of the ship.
+- **Sunken land:** islands beyond the horizon are lowered into the sea; their ground is switched off while it is deep down.
 - **Sea floor:** the ocean takes in only the islands near you, not every one in the world.
 - **Ocean:** its work goes to the graphics card together with the rest of the picture.
 - **Ship weight:** adds up the weight of what is aboard from what has moved, instead of asking everything each time.
