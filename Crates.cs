@@ -10,6 +10,11 @@ namespace SailwindPerformance
     /// </summary>
     internal static class Crates
     {
+        // How far (m, squared) a stowed thing, which cannot be seen, may be off. The world is so wide that a thing aboard a
+        // moving ship is some 0.03 mm off by rounding alone; moving each one back for that keeps the physics busy.
+        // Not a constant, so a test can set the old 1e-10.
+        private static float _slack = 1e-6f;
+
         private static readonly List<CrateInventory> Empty = new List<CrateInventory>();
         private static int _next;
         private static bool _othersChecked, _others;
@@ -86,7 +91,7 @@ namespace SailwindPerformance
             foreach (ShipItem item in items)
             {
                 Transform thing = item.transform;
-                if (!Same(thing.position, at, 1e-10f) || !Same(thing.rotation, turn)) thing.SetPositionAndRotation(at, turn);
+                if (!Same(thing.position, at, _slack) || !Same(thing.rotation, turn)) thing.SetPositionAndRotation(at, turn);
                 if (!item.currentActualBoat) continue;
                 ItemRigidbody mover = item.itemRigidbodyC;
                 Rigidbody body = mover.GetBody();
@@ -110,6 +115,6 @@ namespace SailwindPerformance
         }
 
         private static bool Same(Vector3 a, Vector3 b, float square) => (a - b).sqrMagnitude < square;
-        private static bool Same(Quaternion a, Quaternion b) => Mathf.Abs(Quaternion.Dot(a, b)) > 0.9999999f;
+        private static bool Same(Quaternion a, Quaternion b) => Mathf.Abs(Quaternion.Dot(a, b)) > 0.999999f;
     }
 }
