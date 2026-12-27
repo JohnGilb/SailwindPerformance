@@ -95,14 +95,14 @@ namespace SailwindPerformance
 
         private static bool Cape()
         {
-            if (Turn(FarEvery) || !Plugin.LazyMods.Value) return true;
+            if (Turn(FarEvery) || !Plugin.RestCapeMercy.Value) return true;
             Look();
             return !_capeFar;
         }
 
         private static bool Dalkey(object __instance)
         {
-            if (Turn(FarEvery) || !Plugin.LazyMods.Value) return true;
+            if (Turn(FarEvery) || !Plugin.RestTamarack.Value) return true;
             Look();
             var island = _dalkey.GetValue(__instance) as GameObject;
             return !(island && IsFar(island.transform));
@@ -110,7 +110,7 @@ namespace SailwindPerformance
 
         private static bool Lamp(object __instance)
         {
-            if (Turn(FarEvery) || !Plugin.LazyMods.Value) return true;
+            if (Turn(FarEvery) || !Plugin.RestTamarack.Value) return true;
             Look();
             return !IsFar(_lampAt(__instance));
         }
@@ -122,7 +122,7 @@ namespace SailwindPerformance
 
         private static bool CapeSettled()
         {
-            if (!Plugin.LazyMods.Value) return true;
+            if (!Plugin.RestCapeMercy.Value) return true;
             Look();
             if (!_capeFar || !Sailing || Input.anyKeyDown) { _capeSettledAt = -1f; return true; }
             if (_capeSettledAt < 0f) _capeSettledAt = Time.unscaledTime + 60f;
@@ -192,14 +192,14 @@ namespace SailwindPerformance
         // It keeps the outlines off what is on those islands. Nothing there is outlined unless you are there.
         private static bool Outlines()
         {
-            if (!Plugin.LazyMods.Value || !Sailing) return true;
+            if (!Plugin.RestTamarack.Value || !Sailing) return true;
             LookPlaces();
             return _placesNear;
         }
 
         private static bool Harbour()
         {
-            if (!Plugin.LazyMods.Value) return true;
+            if (!Plugin.RestTamarack.Value) return true;
             LookPlaces();
             object tower;
             if (!_placesFar || !Sailing || Input.anyKeyDown || (tower = _tower.GetValue(null)) == null || _hold(tower) || _rest(tower) != null)
@@ -212,7 +212,7 @@ namespace SailwindPerformance
         }
 
         // Asks which islands you have come near, one after the other.
-        private static bool Poll() => !Plugin.LazyMods.Value || !Sailing || Turn(PollEvery);
+        private static bool Poll() => !Plugin.RestTamarack.Value || !Sailing || Turn(PollEvery);
 
         // ---- Hooks Hang More: each thing that can be held asks for the mouse wheel in every frame. We ask once for all of them.
         private static Type _hook;
@@ -249,7 +249,7 @@ namespace SailwindPerformance
         internal static void Update()
         {
             if (_hook == null) return;
-            bool rest = Plugin.LazyMods.Value;
+            bool rest = Plugin.OneHookCheck.Value;
             if (rest != _hooksRest || Time.unscaledTime >= _nextHooks)
             {
                 _hooksRest = rest;
@@ -273,9 +273,9 @@ namespace SailwindPerformance
         }
 
         // The game's own debugging keys. Without a key there is nothing in it but a text nobody sees.
-        private static bool Cheats() => !Plugin.LazyMods.Value || Input.anyKeyDown || Application.isEditor;
+        private static bool Cheats() => !Plugin.RestDebugKeys.Value || Input.anyKeyDown || Application.isEditor;
 
         // What it found last stays until the next search. A click is always searched for.
-        private static bool Gaze() => Turn(LookEvery) || !Plugin.LazyMods.Value || Input.GetMouseButton(1);
+        private static bool Gaze() => Turn(LookEvery) || !Plugin.FewerRopeSearches.Value || Input.GetMouseButton(1);
     }
 }

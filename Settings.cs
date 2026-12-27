@@ -1,0 +1,270 @@
+using BepInEx.Configuration;
+using HarmonyLib;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace SailwindPerformance
+{
+    /// <summary>
+    /// The settings, under headings that say what a player would notice if one of them misbehaves. The configuration menu shows
+    /// the headings, and the settings under each, in the order they are bound here: the likeliest causes first.
+    /// </summary>
+    public partial class Plugin
+    {
+        // The settings file is sorted by heading, hence the numbers. None of = \ " ' [ ] is allowed in one.
+        private const string Safe = "1. Safe to leave on";
+        private const string Looks = "2. If something looks wrong";
+        private const string Acts = "3. If something acts wrong";
+        private const string Mods = "4. Other mods";
+        private const string Computer = "5. Processor and memory";
+
+        /// <summary>One setting for several mods, until each got its own.</summary>
+        private const string SmallJobs = "Small jobs of other mods less often";
+
+        /// <summary>The headings up to 1.2.</summary>
+        private static readonly string[] OldHeadings = { "Processor", "Rendering", "World", "Memory" };
+
+        public static ConfigEntry<bool> SkipIdleOutline;
+        public static ConfigEntry<bool> SkipPaintCamera;
+        public static ConfigEntry<bool> LateOcean;
+        public static ConfigEntry<bool> SharedOcean;
+        public static ConfigEntry<bool> OneCameraLookup;
+        public static ConfigEntry<bool> RestDebugKeys;
+
+        public static ConfigEntry<bool> MergePeople;
+        public static ConfigEntry<bool> StoreClothes;
+        public static ConfigEntry<bool> NoHiddenShadows;
+        public static ConfigEntry<bool> CombineShadows;
+        public static ConfigEntry<bool> NoRopeShadows;
+        public static ConfigEntry<bool> CheaperRopes;
+        public static ConfigEntry<bool> SkipSunkenLand;
+        public static ConfigEntry<bool> SteadyIslands;
+        public static ConfigEntry<float> SkipUnderPixels;
+        public static ConfigEntry<bool> HoldFarEffects;
+        public static ConfigEntry<bool> CheaperSkies;
+        public static ConfigEntry<bool> NearSeaFloor;
+
+        public static ConfigEntry<bool> SeparateShips;
+        public static ConfigEntry<bool> RestItems;
+        public static ConfigEntry<bool> RunningWeight;
+        public static ConfigEntry<bool> RestShops;
+        public static ConfigEntry<bool> RestFarScripts;
+        public static ConfigEntry<bool> RestWinches;
+        public static ConfigEntry<bool> RestFittings;
+        public static ConfigEntry<bool> SlowSailShadows;
+        public static ConfigEntry<bool> RestFood;
+
+        public static ConfigEntry<bool> FewerRopeSearches;
+        public static ConfigEntry<bool> RestCapeMercy;
+        public static ConfigEntry<bool> RestCargo;
+        public static ConfigEntry<bool> RestHammocks;
+        public static ConfigEntry<bool> OneHookCheck;
+        public static ConfigEntry<bool> RestTamarack;
+
+        public static ConfigEntry<CoreMode> Cores;
+        public static ConfigEntry<string> CustomCores;
+        public static ConfigEntry<bool> HoldCleanup;
+        public static ConfigEntry<bool> QuietSaves;
+
+        /// <summary>Read by the configuration menu, which finds it by this name. A higher order comes first.</summary>
+        internal sealed class ConfigurationManagerAttributes
+        {
+            public int? Order;
+        }
+
+        private int _order;
+        private Dictionary<ConfigDefinition, string> _unclaimed;
+        private readonly List<ConfigDefinition> _carried = new List<ConfigDefinition>();
+
+        private void BindSettings()
+        {
+            _order = 1000;
+            bool save = Config.SaveOnConfigSet;
+            Config.SaveOnConfigSet = false;   // once at the end, not for each
+            try
+            {
+                // What the file holds and nothing has asked for yet; BepInEx keeps it to itself.
+                _unclaimed = AccessTools.Property(typeof(ConfigFile), "OrphanedEntries")?.GetValue(Config, null) as Dictionary<ConfigDefinition, string>;
+                if (_unclaimed == null) Log.LogWarning("Settings saved by an older version could not be read; they start at their defaults.");
+
+                BindSafe();
+                BindLooks();
+                BindActs();
+                BindMods();
+                BindComputer();
+                // Only now: several settings may take over the same one.
+                foreach (ConfigDefinition from in _carried) _unclaimed.Remove(from);
+            }
+            finally { Config.SaveOnConfigSet = save; }
+            Config.Save();
+        }
+
+        private void BindSafe()
+        {
+            SkipIdleOutline = Setting(Safe, "Skip idle outline pass", true,
+                "The game draws an extra camera for item outlines even when nothing is outlined. This skips it then.");
+            SkipPaintCamera = Setting(Safe, "Skip paint camera", true,
+                "The hull painting and cleaning camera runs every frame although painting does not need it. This switches it off.");
+            LateOcean = Setting(Safe, "Ocean with the drawing", true,
+                "Hands the ocean's work to the graphics card when the camera starts to draw rather than among the scripts, so Unity " +
+                "brings what moved up to date once a frame, not twice. The sea looks the same.");
+            SharedOcean = Setting(Safe, "Ocean figures once a frame", true,
+                "Every patch of the ocean in view works out for itself, each frame, where the maps of its waves, foam and depth lie. This " +
+                "works it out once for all of them. The sea looks the same.");
+            OneCameraLookup = Setting(Safe, "Look up the camera once", true,
+                "The game and its mods ask Unity for the main camera dozens of times a frame, and Unity searches for it each time. This " +
+                "searches once a frame and gives everyone the answer.");
+            RestDebugKeys = Setting(Safe, "Rest the debugging keys", true,
+                "The game looks for its own debugging keys in every frame. This has it look only while a key is pressed.", was: SmallJobs);
+        }
+
+        private void BindLooks()
+        {
+            MergePeople = Setting(Looks, "One mesh per person", true,
+                "Turn off if people have parts missing, wear the wrong clothes or appear twice.\n" +
+                "The game's people are made of 13 to 17 separate meshes each. This draws each person as one.");
+            StoreClothes = Setting(Looks, "Keep spare clothes elsewhere", true,
+                "Turn off if people wear the wrong clothes or none.\n" +
+                "Each of the game's people carries all 700 pieces of clothing there are, and Unity goes through them whenever the ship they are on moves. " +
+                "This keeps what nobody wears off the ship. Needs One mesh per person.");
+            NoHiddenShadows = Setting(Looks, "No shadows of people below deck", true,
+                "Turn off if somebody's shadow is missing, near an open hatch for example.\n" +
+                "Someone below deck, out of your sight, still casts a shadow for the sun, which no light there shows. This leaves it out " +
+                "until you can see them. Needs One mesh per person.");
+            CombineShadows = Setting(Looks, "Combined ship shadows", true,
+                "Turn off if shadows aboard are missing, in the wrong place or left behind by something you moved.\n" +
+                "Lanterns are costly because everything aboard is drawn again for the shadows of each one, piece by piece. The things lying " +
+                "still on your ship cast theirs together instead.");
+            NoRopeShadows = Setting(Looks, "No rope shadows at night", false,
+                "Turn off to have the shadows of ropes at night.\n" +
+                "Each lamp aboard throws the shadow of every rope near it. This leaves those out while the sun is down. It shows a little on deck.");
+            CheaperRopes = Setting(Looks, "Cheaper ropes", true,
+                "Turn off if ropes hang oddly, lag behind the sails or miss their ends.\n" +
+                "Works out the shape of a cloth rope in one go, and only when one of its ends has moved. Those out of sight are looked at a few times a second.");
+            SkipSunkenLand = Setting(Looks, "Skip sunken land", true,
+                "Turn off if an island, or part of one, is missing or appears suddenly.\n" +
+                "The game lowers far islands deep into the sea, out of sight, but their ground, rocks and houses are still got ready for drawing every frame. " +
+                "This switches them off until the island comes up again. You can walk on it all the same.");
+            SteadyIslands = Setting(Looks, "Steady far islands", true,
+                "Turn off if islands on the horizon jump or sit at the wrong height.\n" +
+                "The game moves every island on the horizon a little with each bob of your ship, which is surprisingly costly. This moves " +
+                "one only when the difference would show, a tenth of a pixel.");
+            SkipUnderPixels = Setting(Looks, "Skip island details under pixels", 2f,
+                "Set to 0 if small things on distant islands or ships are missing or flicker.\n" +
+                "Distant islands are drawn down to the last crate and finger, most of them smaller than a pixel. Those smaller than this " +
+                "many pixels on screen are skipped. Looking through a spyglass brings them back. 0 = draw everything.",
+                new AcceptableValueRange<float>(0f, 10f));
+            HoldFarEffects = Setting(Looks, "Hold flames and smoke far off", true,
+                "Turn off if flames, smoke, spray or gulls stand still or are missing, or a sound does not come back.\n" +
+                "The flame of every lamp on every island flickers all the time, however far away. This holds flames, smoke and spray that " +
+                "are over 300 m away and not on screen, or too small to see, and sounds out of earshot. They go on as soon as you can see or hear them.");
+            CheaperSkies = Setting(Looks, "Mix the sky in place", true,
+                "Turn off if the sky, the light or the weather has the wrong colours or does not change.\n" +
+                "The game makes and destroys several materials a frame to mix the colours of the sky. This mixes them in the ones it has.");
+            NearSeaFloor = Setting(Looks, "Sea floor in reach only", true,
+                "Turn off if waves run through land, or shallow water looks deep.\n" +
+                "The ocean draws the sea floor of every island in the world into its depth maps each frame, though the maps reach only a " +
+                "kilometre around you. This draws those in reach.");
+        }
+
+        private void BindActs()
+        {
+            SeparateShips = Setting(Acts, "Ships apart from the world", true,
+                "Turn off if a ship, or something aboard, jumps or is in the wrong place, or if another mod does not find your ship.\n" +
+                "The game keeps everything in one big tree, which Unity goes through again and again as long as something in it moves. This keeps " +
+                "the ships that are out sailing apart from it.");
+            RestItems = Setting(Acts, "Rest items lying still", true,
+                "Turn off if you cannot point at or pick up an item, an item hangs in the air, or cargo goes missing.\n" +
+                "Shop goods out of reach and everything lying still aboard your ship stop checking every frame whether they have moved. They " +
+                "wake when anything moves them or is done to them. At sea, what is out of reach or in a closed crate cannot be touched either.");
+            RunningWeight = Setting(Acts, "Running ship weight", true,
+                "Turn off if the ship floats too high or too low, or leans the wrong way for her cargo.\n" +
+                "The game weighs everything aboard anew at every physics step. This asks only what may have moved; the weight and balance are the same.");
+            RestShops = Setting(Acts, "Rest shops and crates", true,
+                "Turn off if a shop's goods are missing or cannot be bought, or a crate does not give out what is in it.\n" +
+                "Shop shelves with their goods out, and empty crates, stop working every frame. Things stowed in a crate are moved only " +
+                "when the crate has moved.");
+            RestFarScripts = Setting(Acts, "Far islands take turns", true,
+                "Turn off if a harbour does not come to life as you arrive: shops, port office, people or birds.\n" +
+                "Every island asks all the time how far off you are, with its harbour, birds and bushes. This has those kilometres away do it several times a second.");
+            RestWinches = Setting(Acts, "Rest winches", true,
+                "Turn off if a winch does not turn, or a sail does not follow it.\n" +
+                "Every winch asks several times a frame whether somebody turns it. This stops those that nobody looks at or works.");
+            RestFittings = Setting(Acts, "Rest doors and bollards", true,
+                "Turn off if a door, bollard, sign, ladder or fender does not react.\n" +
+                "Doors, bollards, signs, ladders and fenders, everywhere in the world, ask all the time whether they are looked at or touched. " +
+                "This stops each until it is.");
+            SlowSailShadows = Setting(Acts, "Sail shadows less often", true,
+                "Turn off if the sails seem to draw too much or too little right after a turn.\n" +
+                "The game works out how much your sails take the wind from each other about ten times a second. This does it two or three times.");
+            RestFood = Setting(Acts, "Food once a second", true,
+                "Turn off if food cooks, dries or spoils at the wrong speed.\n" +
+                "The game dries and spoils every piece of food a tiny bit in every frame. This does it once a second, by as much as the time that went by. " +
+                "Food that is cooking, warm, in hand or looked at stays as it was.");
+        }
+
+        private void BindMods()
+        {
+            FewerRopeSearches = Setting(Mods, "Breathing Lateens: fewer rope searches", true,
+                "Turn off if a lateen's ropes do not react, or react late, when you look at them.\n" +
+                "The mod looks for ropes near where you look in every frame. This has it do so every fifth, and always when you click.", was: SmallJobs);
+            RestCapeMercy = Setting(Mods, "Cape Mercy: rest while far away", true,
+                "Turn off if the lamps, sounds, people, snow or ice of Cape Mercy are wrong or missing as you arrive.\n" +
+                "The island sees to all of them in every frame, however far away you are. This has it do so less often while it is over 30 km away.", was: SmallJobs);
+            RestCargo = Setting(Mods, "EconomyOverhaul: cargo wetness in turns", true,
+                "Turn off if cargo gets wet or dries at the wrong speed.\n" +
+                "The mod checks each piece of cargo every two seconds, but counts down to that in every frame. This has cargo lying still " +
+                "aboard count in every eighth frame. It gets wet and dries as fast as before.", was: "Cargo wetness in turns");
+            RestHammocks = Setting(Mods, "Hanging Hammock: still while out of sight", true,
+                "Turn off if hammocks hang still or crooked.\n" +
+                "The mod swings every hammock in every frame. This stops those you cannot see.", was: "Still hammocks out of sight");
+            OneHookCheck = Setting(Mods, "Hooks Hang More: one check for all items", true,
+                "Turn off if you cannot turn an item you are holding or hanging up.\n" +
+                "The mod has every item look for the turning key in every frame. This looks once for all of them.", was: SmallJobs);
+            RestTamarack = Setting(Mods, "Tamarack Island: rest while far away", true,
+                "Turn off if the lights, harbour or people of Tamarack or the Dalkey Islands are wrong or missing as you arrive.\n" +
+                "The mod sees to them in every frame, however far away you are. This has it do so less often, most of it only while they are over 30 km away.", was: SmallJobs);
+        }
+
+        private void BindComputer()
+        {
+            Cores = Setting(Computer, "Cores", CoreMode.Auto,
+                "Set to Off if the game runs slower with this mod, or other programs do while you play.\n" +
+                "Which processor cores the game may use.\n" +
+                "Auto = on a processor whose cores are split into separate groups (most Ryzen 9 and some others), keep the game on one " +
+                "group, where its threads can work together quickly. Other processors are left alone.\n" +
+                "Off = leave it to Windows. Custom = use the mask below.");
+            CustomCores = Setting(Computer, "Custom core mask", "0x0",
+                "Only for Cores = Custom: the logical processors to use, as a hexadecimal mask (0x555 = the first six cores, one thread each).");
+            HoldCleanup = Setting(Computer, "Clean up memory less often", true,
+                "Turn off if the computer runs short of memory in long sessions.\n" +
+                "Unity stops the game for 30-50 ms every several seconds to find memory it can use again. This lets 256 MB to 1 GB pile up first, " +
+                "by how much the computer has, and cleans up while you sleep or the game is paused. Does nothing with less than 11 GB.");
+            QuietSaves = Setting(Computer, "Shorter autosaves", true,
+                "Turn off if the computer runs short of memory in long sessions, or the game stops for a moment when you pause or sleep.\n" +
+                "After each autosave the game looks for things it no longer uses, half a second of standing still. This leaves that " +
+                "until you next sleep or pause. The save itself is the same.");
+        }
+
+        private ConfigEntry<T> Setting<T>(string heading, string name, T byDefault, string description, AcceptableValueBase allowed = null, string was = null)
+        {
+            CarryOver(new ConfigDefinition(heading, name), was);
+            return Config.Bind(heading, name, byDefault, new ConfigDescription(description, allowed, new ConfigurationManagerAttributes { Order = _order-- }));
+        }
+
+        /// <summary>
+        /// Gives a setting what an older version saved for it, under another heading or another name, where Bind then finds it.
+        /// </summary>
+        private void CarryOver(ConfigDefinition to, string was)
+        {
+            if (_unclaimed == null) return;
+            foreach (ConfigDefinition from in _unclaimed.Keys.Where(d => !d.Equals(to) && (d.Key == to.Key || d.Key == was)
+                && (d.Section == to.Section || d.Section == Mods || Array.IndexOf(OldHeadings, d.Section) >= 0)).ToList())
+            {
+                if (!_unclaimed.ContainsKey(to)) _unclaimed[to] = _unclaimed[from];
+                _carried.Add(from);
+            }
+        }
+    }
+}

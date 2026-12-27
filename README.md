@@ -27,7 +27,17 @@ Sailwind is mostly limited by the processor, so that is where the savings are:
 - **Memory:** cleaned up less often and preferably while you sleep, and autosaves stop the game for about half as long.
 - **Ship weight:** adds up the weight of what is aboard from what has moved, instead of asking everything each time.
 
-Each change has its own setting, in the mod's config file or in game with a BepInEx configuration manager.
+## If something goes wrong
+
+Each change has its own setting, in the mod's config file or in game with a BepInEx configuration manager. They take effect at once, so you can turn one off and see whether the problem goes. The headings tell you where to look:
+
+- **Safe to leave on:** very unlikely to be the cause.
+- **If something looks wrong:** people, shadows, ropes, islands, flames, sky and sea.
+- **If something acts wrong:** ships, items, shops, harbours, winches, doors, sails and food. If another mod cannot find your ship, try *Ships apart from the world*.
+- **Other mods:** changes to the work of Breathing Lateens, Cape Mercy, EconomyOverhaul, Hanging Hammock, Hooks Hang More and Tamarack Island. Each names its mod.
+- **Processor and memory:** which cores the game uses, and when memory is cleaned up.
+
+The likeliest causes come first under each heading, and each description starts with what you would notice. Settings from an older version are carried over.
 
 AI Tools were used in the development of this mod.
 
