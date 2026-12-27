@@ -90,6 +90,10 @@
     <Compile Include="FarIslands.cs" />
     <Compile Include="SeaFloor.cs" />
     <Compile Include="SunkenLand.cs" />
+    <Compile Include="OtherMods.cs" />
+    <Compile Include="Food.cs" />
+    <Compile Include="Hammocks.cs" />
+    <Compile Include="Cargo.cs" />
     <Compile Include="OceanTiming.cs" />
   </ItemGroup>
   <ItemGroup>

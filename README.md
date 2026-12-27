@@ -13,6 +13,9 @@ Sailwind is mostly limited by the processor, so that is where the savings are:
 - **Items, shops and crates:** lets things that are lying still, on land or aboard, stop checking every frame whether they have moved.
 - **Far islands:** moves an island on the horizon only when the difference would show, not with every bob of the ship.
 - **Sunken land:** islands beyond the horizon are lowered into the sea; their ground is switched off while it is deep down.
+- **Other mods:** the lamps, sounds and people of far islands (Cape Mercy, Tamarack) and the rope search of Breathing Lateens run every few frames.
+- **Food:** dries and spoils once a second, by as much as the time that went by, instead of a tiny bit every frame.
+- **Hammocks and cargo:** hammocks of Hanging Hammocks stop swinging while out of sight, and EconomyOverhaul's cargo keeps its wetness clocks every fourth frame.
 - **Sea floor:** the ocean takes in only the islands near you, not every one in the world.
 - **Ocean:** its work goes to the graphics card together with the rest of the picture.
 - **Ship weight:** adds up the weight of what is aboard from what has moved, instead of asking everything each time.

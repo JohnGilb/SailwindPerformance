@@ -41,6 +41,10 @@ namespace SailwindPerformance
         public static ConfigEntry<bool> NearSeaFloor;
         public static ConfigEntry<bool> LateOcean;
         public static ConfigEntry<bool> SkipSunkenLand;
+        public static ConfigEntry<bool> LazyMods;
+        public static ConfigEntry<bool> RestFood;
+        public static ConfigEntry<bool> RestHammocks;
+        public static ConfigEntry<bool> RestCargo;
 
         private Harmony _harmony;
         private bool _stopped;
@@ -92,6 +96,17 @@ namespace SailwindPerformance
             SkipSunkenLand = Config.Bind("Rendering", "Skip sunken land", true, new ConfigDescription(
                 "The game lowers far islands deep into the sea, out of sight, but their ground is still got ready for drawing every frame. " +
                 "This switches it off until the island comes up again. You can walk on it all the same."));
+            LazyMods = Config.Bind("World", "Small jobs of other mods less often", true, new ConfigDescription(
+                "Cape Mercy and Tamarack see to their lamps, sounds and people in every frame, however far away you are, and Breathing Lateens looks for " +
+                "ropes near where you look. This lets those jobs wait a few frames: the islands' only while they are over 30 km away."));
+            RestFood = Config.Bind("World", "Food once a second", true, new ConfigDescription(
+                "The game dries and spoils every piece of food a tiny bit in every frame. This does it once a second, by as much as the time that went by. " +
+                "Food that is cooking, warm, in hand or looked at stays as it was."));
+            RestHammocks = Config.Bind("World", "Still hammocks out of sight", true, new ConfigDescription(
+                "Hanging Hammocks swings every hammock in every frame. This stops those you cannot see."));
+            RestCargo = Config.Bind("World", "Cargo wetness in turns", true, new ConfigDescription(
+                "EconomyOverhaul checks each piece of cargo every two seconds, but counts down to that in every frame. This has cargo lying still " +
+                "aboard count in every fourth frame. It gets wet and dries as fast as before."));
             CoreAffinity.Apply();
             Cores.SettingChanged += (s, e) => CoreAffinity.Apply();
             CustomCores.SettingChanged += (s, e) => CoreAffinity.Apply();
@@ -135,10 +150,16 @@ namespace SailwindPerformance
             {
                 _peopleInstalled = true;   // by the first frame every other mod is there
                 Install("people", () => People.Install(_harmony));
+                Install("other mods", () => OtherMods.Install(_harmony));
+                Install("food", () => Food.Install(_harmony));
+                Install("hammocks", () => Hammocks.Install(_harmony));
+                Install("cargo", () => Cargo.Install(_harmony));
                 Install("Cape Mercy", () => FarIslands.InstallCapeMercy(_harmony));
             }
             TinyThings.Update();
             SunkenLand.Update();
+            Food.Update();
+            Cargo.Update();
             RestingItems.Update();
             Shops.Update();
             Crates.Update();
@@ -181,6 +202,7 @@ namespace SailwindPerformance
             Undo(report, "far islands", FarIslands.Clear);
             Undo(report, "sea floor", SeaFloor.Clear);
             Undo(report, "sunken land", SunkenLand.Clear);
+            Undo(report, "food", Food.Clear);
             Undo(report, "ocean timing", OceanTiming.Clear);
             Undo(report, "cores", CoreAffinity.Restore);
             return report;
