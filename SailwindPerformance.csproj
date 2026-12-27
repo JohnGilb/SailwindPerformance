@@ -78,9 +78,14 @@
     <Compile Include="MeshReader.cs" />
     <Compile Include="People.cs" />
     <Compile Include="Ropes.cs" />
+    <Compile Include="ShipShadows.cs" />
     <Compile Include="RestingItems.cs" />
+    <Compile Include="ShipWeight.cs" />
     <Compile Include="Shops.cs" />
     <Compile Include="Crates.cs" />
+    <Compile Include="FarIslands.cs" />
+    <Compile Include="SeaFloor.cs" />
+    <Compile Include="OceanTiming.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="README.md" />

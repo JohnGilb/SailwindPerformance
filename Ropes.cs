@@ -7,7 +7,8 @@ namespace SailwindPerformance
     /// <summary>
     /// The game bends every rope into shape again each frame, turning its eleven bones one call at a time, then writes
     /// the same curve into a line that is not shown while cloth ropes are on. This works the same shape out in one go,
-    /// and leaves a rope alone while neither of its ends has moved against what it is tied to.
+    /// and leaves a rope alone while neither of its ends has moved against what it is tied to. On a rolling ship that is hardly
+    /// ever, so one that nobody sees is looked at only now and then.
     /// </summary>
     internal static class Ropes
     {
@@ -21,11 +22,19 @@ namespace SailwindPerformance
             internal float Slack, Length, Width;
             internal Transform Attachment, Parent;
             internal ClothRope Cloth;
+            internal SkinnedMeshRenderer Skin;
+            internal bool Unseen;             // left alone since it was last on screen
+            internal float LookAt;            // an unseen one is looked at again then
+            internal float ShapedAt;
         }
 
         // Well under what can be seen: a fifth of a millimetre at the ends, a twentieth of a degree of heel.
         private const float Moved = 0.0002f * 0.0002f;
         private const float Tilted = 0.0009f * 0.0009f;
+        // An unseen rope is looked at again after this long (s), or sooner if its ends would move further than this (m) by then:
+        // the first frame it is back on screen shows it as it was left.
+        private const float UnseenFor = 0.12f;
+        private const float UnseenMoves = 0.01f;
         private const int Sections = 11;
 
         private static readonly AccessTools.FieldRef<RopeEffect, Transform> EndOne = AccessTools.FieldRefAccess<RopeEffect, Transform>("attachmentOne");
@@ -86,6 +95,7 @@ namespace SailwindPerformance
                 // The game shapes it once, which also sizes the rope to its sail.
                 state.Attachment = attachment;
                 state.Cloth = cloth;
+                state.Skin = cloth.skinned;
                 state.Parent = parent;
                 state.Plain = parent && !attachment.IsChildOf(self) && !self.IsChildOf(attachment) && cloth.bones != null && cloth.bones.Length == Sections;
                 state.Shaped = true;
@@ -94,13 +104,23 @@ namespace SailwindPerformance
             }
             if (!state.Plain) return true;
             Timer(rope) -= Time.deltaTime;
+            float length = rope.currentRopeLength = Mathf.Clamp01(rope.currentRopeLength);
+            float now = Time.unscaledTime;
+            // Nor does any lamp draw it for its shadow.
+            bool unseen = now < state.Until && state.Skin && !state.Skin.isVisible;
+            if (unseen && state.Unseen && now < state.LookAt) return false;
+            state.Unseen = unseen;
 
             Vector3 selfAt = self.position, attachedAt = attachment.position;
             Quaternion back = Quaternion.Inverse(parent.rotation);
             Vector3 parentAt = parent.position;
             Vector3 one = back * (selfAt - parentAt), two = back * (attachedAt - parentAt), up = back * Vector3.up;
-            float length = rope.currentRopeLength = Mathf.Clamp01(rope.currentRopeLength);
-            float now = Time.unscaledTime;
+            if (unseen)
+            {
+                float moved = Mathf.Sqrt(Mathf.Max((one - state.One).sqrMagnitude, (two - state.Two).sqrMagnitude));
+                float speed = moved / Mathf.Max(now - state.ShapedAt, 0.001f);
+                state.LookAt = now + Mathf.Min(UnseenFor * Random.Range(0.7f, 1f), UnseenMoves / Mathf.Max(speed, 0.001f));
+            }
             if (now < state.Until && length == state.Length && rope.totalRopeLength == state.Slack && rope.ropeWidth == state.Width
                 && (one - state.One).sqrMagnitude < Moved && (two - state.Two).sqrMagnitude < Moved && (up - state.Up).sqrMagnitude < Tilted
                 && self.localRotation == state.SelfTurn && attachment.localRotation == state.AttachedTurn)
@@ -112,6 +132,7 @@ namespace SailwindPerformance
             state.Slack = rope.totalRopeLength;
             state.Width = rope.ropeWidth;
             state.Until = now + 2f;
+            state.ShapedAt = now;
 
             LineRenderer line = Line(rope);
             if (line && line.enabled) line.enabled = false;

@@ -23,6 +23,8 @@ namespace SailwindPerformance
         private const float Largest = 4f;
 
         private static readonly Stack<Transform> Walk = new Stack<Transform>();
+        // The ship under the player's feet, walked for her people only.
+        private static readonly Stack<Transform> Own = new Stack<Transform>();
         private static readonly List<GameObject> Roots = new List<GameObject>();
         private static readonly List<Group> Groups = new List<Group>();
         // Renderers with a group and the game's own groups, by instance id.
@@ -43,7 +45,7 @@ namespace SailwindPerformance
             _on = pixels > 0f;
             if (!_on && !Plugin.MergePeople.Value) return;
 
-            if (Walk.Count == 0 && Time.unscaledTime >= _nextPass && GameState.playing)
+            if (Walk.Count == 0 && Own.Count == 0 && Time.unscaledTime >= _nextPass && GameState.playing)
             {
                 Begin();
                 _nextPass = Time.unscaledTime + Rest;
@@ -52,6 +54,14 @@ namespace SailwindPerformance
             {
                 Visit(Walk.Pop());
                 if (Walk.Count == 0) _nextPass = Time.unscaledTime + Rest;
+            }
+            for (int i = 0; i < PerFrame && Own.Count > 0; i++)
+            {
+                Transform t = Own.Pop();
+                if (!t || !t.gameObject.activeInHierarchy) continue;
+                var person = t.GetComponent<CharacterCustomizer>();
+                if (person) People.Meet(person);
+                else for (int c = t.childCount - 1; c >= 0; c--) Own.Push(t.GetChild(c));
             }
             Camera camera = Groups.Count > 0 ? Camera.main : null;
             if (!camera) return;
@@ -65,6 +75,7 @@ namespace SailwindPerformance
         internal static void Clear()
         {
             Walk.Clear();
+            Own.Clear();
             foreach (Group g in Groups)
                 if (g.Lod) Object.Destroy(g.Lod);
             Groups.Clear();
@@ -104,7 +115,13 @@ namespace SailwindPerformance
         private static void Visit(Transform t)
         {
             // The ship under the player's feet is never far off, and moving its parts' groups along costs time.
-            if (!t || !t.gameObject.activeInHierarchy || t == GameState.currentBoat || t == GameState.lastBoat) return;
+            // Her people are merged like anyone else.
+            if (!t || !t.gameObject.activeInHierarchy) return;
+            if (t == GameState.currentBoat || t == GameState.lastBoat)
+            {
+                if (Plugin.MergePeople.Value) Own.Push(t);
+                return;
+            }
             if (Plugin.MergePeople.Value)
             {
                 var person = t.GetComponent<CharacterCustomizer>();

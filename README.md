@@ -7,9 +7,14 @@ Sailwind is mostly limited by the processor, so that is where the savings are:
 - **Processor cores:** on processors whose cores are split into groups (most Ryzen 9, for example), keeps the game on one group.
 - **Unused cameras:** skips the item outline and hull painting cameras when they have nothing to show.
 - **Distant details:** skips parts of far-off islands that are smaller than a couple of pixels.
-- **People:** draws each person as one mesh instead of 13 to 17.
-- **Ropes:** works out a rope's shape only when one of its ends has moved.
-- **Items, shops and crates:** lets things that are lying still stop checking every frame whether they have moved.
+- **People:** draws each person as one mesh instead of 13 to 17, and switches the unused pieces off.
+- **Lantern shadows:** everything lying still on your ship casts its shadow through a few combined meshes instead of piece by piece.
+- **Ropes:** works out a rope's shape only when one of its ends has moved, and less often for ropes out of sight.
+- **Items, shops and crates:** lets things that are lying still, on land or aboard, stop checking every frame whether they have moved.
+- **Far islands:** moves an island on the horizon only when the difference would show, not with every bob of the ship.
+- **Sea floor:** the ocean takes in only the islands near you, not every one in the world.
+- **Ocean:** its work goes to the graphics card together with the rest of the picture.
+- **Ship weight:** adds up the weight of what is aboard from what has moved, instead of asking everything each time.
 
 Each change has its own setting, in the mod's config file or in game with a BepInEx configuration manager.
 

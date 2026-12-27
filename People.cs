@@ -11,8 +11,9 @@ namespace SailwindPerformance
 {
     /// <summary>
     /// The game's people are put together from 13 to 17 meshes each, and each is moved, sorted and drawn by itself, though
-    /// all wear one material. This makes one mesh of each person. The parts stay as they are, switched on for anyone who
-    /// looks, but in a level of detail that is never reached, with the whole person in the one below it.
+    /// all wear one material. This makes one mesh of each person. The parts are switched off meanwhile: even undrawn, each
+    /// costs time every frame. Those who switch or read the parts themselves get them back first. They are also in a level
+    /// of detail that is never reached, with the whole person in the one below it, so a part switched on is not drawn twice.
     /// </summary>
     internal static class People
     {
@@ -48,6 +49,7 @@ namespace SailwindPerformance
         private static float _height;
         private static FieldInfo _template;
         private static bool _templateLooked;
+        private static FieldInfo _bodyRoot, _bodyFaded;
 
         internal static int Count => All.Count;
 
@@ -55,8 +57,7 @@ namespace SailwindPerformance
         {
             // Player Model dresses its bodies, the crew's too, by switching parts: undo the merge first, then look again.
             Type looks = AccessTools.TypeByName("SailwindPlayerModel.PlayerAppearance");
-            if (looks == null) return;
-            foreach (MethodInfo m in AccessTools.GetDeclaredMethods(looks))
+            if (looks != null) foreach (MethodInfo m in AccessTools.GetDeclaredMethods(looks))
             {
                 if (m.Name != "Apply" && m.Name != "ApplyLive") continue;
                 ParameterInfo[] p = m.GetParameters();
@@ -64,6 +65,67 @@ namespace SailwindPerformance
                 if (p[0].ParameterType == typeof(GameObject)) harmony.Patch(m, new HarmonyMethod(typeof(People), nameof(BeforeBody)));
                 else if (p[0].ParameterType == typeof(CharacterCustomizer)) harmony.Patch(m, new HarmonyMethod(typeof(People), nameof(BeforeCustomizer)));
             }
+            // It also hides the player's body, and fades it out around the eyes, part by part.
+            Type body = AccessTools.TypeByName("SailwindPlayerModel.SyntyBody");
+            if (body != null)
+            {
+                _bodyRoot = AccessTools.Field(body, "_instance");
+                _bodyFaded = AccessTools.Field(body, "_fadeSaved");
+                Before(harmony, body, "SetRenderersEnabled", nameof(BeforeShown));
+                Before(harmony, body, "SetChestFade", nameof(BeforeFade));
+                Before(harmony, body, "ClearChestFade", nameof(BeforeFadeEnds));
+            }
+            // Virtual Crew dresses its townspeople in what the people here have on, which it tells by what is switched on.
+            Type townsfolk = AccessTools.TypeByName("SailwindVirtualCrew.CitizenLooks");
+            MethodInfo donor = townsfolk != null ? AccessTools.Method(townsfolk, "AddDonor", new[] { typeof(GameObject) }) : null;
+            if (donor != null)
+                harmony.Patch(donor, new HarmonyMethod(typeof(People), nameof(Lend)), finalizer: new HarmonyMethod(typeof(People), nameof(TakeBack)));
+        }
+
+        private static void Before(Harmony harmony, Type type, string method, string ours)
+        {
+            MethodInfo m = AccessTools.Method(type, method);
+            if (m != null) harmony.Patch(m, new HarmonyMethod(typeof(People), ours));
+        }
+
+        private static void BeforeShown(object __instance) => GiveBack(__instance);
+
+        // Called every frame while it lasts; only the first changes anything.
+        private static void BeforeFade(object __instance)
+        {
+            if (_bodyFaded != null && _bodyFaded.GetValue(__instance) == null) GiveBack(__instance);
+        }
+
+        private static void BeforeFadeEnds(object __instance)
+        {
+            if (_bodyFaded != null && _bodyFaded.GetValue(__instance) != null) GiveBack(__instance);
+        }
+
+        private static void GiveBack(object body)
+        {
+            var root = _bodyRoot != null ? _bodyRoot.GetValue(body) as GameObject : null;
+            CharacterCustomizer who = root ? root.GetComponentInChildren<CharacterCustomizer>(true) : null;
+            if (!who) return;
+            BeforeCustomizer(who);
+            if (!Again.Contains(who)) Again.Add(who);
+        }
+
+        private static void Lend(GameObject __0, out Person __state)
+        {
+            __state = null;
+            CharacterCustomizer who = __0 ? __0.GetComponentInChildren<CharacterCustomizer>(true) : null;
+            if (who && Known.TryGetValue(who.GetInstanceID(), out __state)) Switch(__state, true);
+        }
+
+        private static void TakeBack(Person __state)
+        {
+            if (__state != null && Known.ContainsKey(__state.Id)) Switch(__state, false);
+        }
+
+        private static void Switch(Person p, bool on)
+        {
+            foreach (SkinnedMeshRenderer r in p.Parts)
+                if (r && r.enabled != on) r.enabled = on;
         }
 
         private static void BeforeBody(GameObject __0)
@@ -115,12 +177,9 @@ namespace SailwindPerformance
                 Person p = All[i];
                 if (!p.Root || !p.Whole || !p.Lod)
                 {
-                    Forget(p);
-                    continue;
+                    if (p.Root) Undo(p);
+                    else Forget(p);
                 }
-                // Whoever hides or shows a person does it to the parts.
-                bool on = p.Parts[0] && p.Parts[0].enabled;
-                if (p.Whole.enabled != on) p.Whole.enabled = on;
             }
             if (All.Count == 0) return;
             if (++_check >= All.Count) _check = 0;
@@ -233,7 +292,6 @@ namespace SailwindPerformance
             whole.skinnedMotionVectors = like.skinnedMotionVectors;
             whole.allowOcclusionWhenDynamic = like.allowOcclusionWhenDynamic;
             whole.updateWhenOffscreen = false;
-            whole.enabled = like.enabled;
             // Room for any pose, arms over the head or lying in a bunk.
             whole.localBounds = new Bounds(Vector3.zero, Vector3.one * (2.8f / Mathf.Max(0.0001f, Largest(hips.lossyScale))));
 
@@ -242,6 +300,7 @@ namespace SailwindPerformance
             person.Lod.localReferencePoint = who.transform.InverseTransformPoint(hips.position);
             person.Lod.size = 1.8f / Mathf.Max(0.0001f, Largest(who.transform.lossyScale));
             SetLevels(person);
+            Switch(person, false);
             Known[id] = person;
             All.Add(person);
         }
@@ -281,11 +340,10 @@ namespace SailwindPerformance
             foreach (SkinnedMeshRenderer r in Found)
                 if (r != p.Whole && r.sharedMaterial == p.Material && r.sharedMesh && !r.HasPropertyBlock()) worn++;
             if (worn != p.Parts.Count) return true;
-            bool on = p.Parts[0].enabled;
             for (int i = 0; i < p.Parts.Count; i++)
             {
                 SkinnedMeshRenderer r = p.Parts[i];
-                if (!r || !r.gameObject.activeInHierarchy || r.enabled != on || r.sharedMesh != p.Meshes[i] || r.sharedMaterial != p.Material || r.HasPropertyBlock())
+                if (!r || !r.gameObject.activeInHierarchy || r.enabled || r.sharedMesh != p.Meshes[i] || r.sharedMaterial != p.Material || r.HasPropertyBlock())
                     return true;
             }
             int layer = p.Parts[0].gameObject.layer;
@@ -299,6 +357,7 @@ namespace SailwindPerformance
         {
             if (p.Lod) UnityEngine.Object.DestroyImmediate(p.Lod);
             if (p.Whole) UnityEngine.Object.DestroyImmediate(p.Whole.gameObject);
+            Switch(p, true);
             Refused[p.Id] = Time.unscaledTime + 1f;
             if (p.Root) Again.Add(p.Root);
             Forget(p);
@@ -320,7 +379,13 @@ namespace SailwindPerformance
             {
                 // A copied group may have had its odd height put right, so the mesh beside it tells as well.
                 LOD[] levels = group.GetLODs();
-                if (whole || levels.Length > 0 && levels[0].screenRelativeTransitionHeight > 1f) UnityEngine.Object.DestroyImmediate(group);
+                if (whole || levels.Length > 0 && levels[0].screenRelativeTransitionHeight > 1f)
+                {
+                    if (levels.Length > 0)
+                        foreach (Renderer r in levels[0].renderers)
+                            if (r && !IsMerged(r)) r.enabled = true;
+                    UnityEngine.Object.DestroyImmediate(group);
+                }
             }
             if (whole) UnityEngine.Object.DestroyImmediate(whole.gameObject);
         }

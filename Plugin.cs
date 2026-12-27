@@ -15,7 +15,7 @@ namespace SailwindPerformance
     {
         public const string PLUGIN_ID = "com.johngilb.sailwindperformance";
         public const string PLUGIN_NAME = "Sailwind Performance";
-        public const string PLUGIN_VERSION = "1.2.0";
+        public const string PLUGIN_VERSION = "1.3.0";
 
         public static Plugin Instance { get; private set; }
         public static BepInEx.Logging.ManualLogSource Log;
@@ -32,9 +32,14 @@ namespace SailwindPerformance
         public static ConfigEntry<bool> SkipPaintCamera;
         public static ConfigEntry<float> SkipUnderPixels;
         public static ConfigEntry<bool> MergePeople;
+        public static ConfigEntry<bool> CombineShadows;
         public static ConfigEntry<bool> CheaperRopes;
         public static ConfigEntry<bool> RestItems;
         public static ConfigEntry<bool> RestShops;
+        public static ConfigEntry<bool> RunningWeight;
+        public static ConfigEntry<bool> SteadyIslands;
+        public static ConfigEntry<bool> NearSeaFloor;
+        public static ConfigEntry<bool> LateOcean;
 
         private Harmony _harmony;
         private bool _stopped;
@@ -61,14 +66,28 @@ namespace SailwindPerformance
                 new AcceptableValueRange<float>(0f, 10f)));
             MergePeople = Config.Bind("Rendering", "One mesh per person", true, new ConfigDescription(
                 "The game's people are made of 13 to 17 separate meshes each. This draws each person as one."));
+            CombineShadows = Config.Bind("Rendering", "Combined ship shadows", true, new ConfigDescription(
+                "Lanterns are costly because everything aboard is drawn again for the shadows of each one, piece by piece. The things lying " +
+                "still on your ship cast theirs together instead. The shadows look the same."));
             CheaperRopes = Config.Bind("World", "Cheaper ropes", true, new ConfigDescription(
-                "Works out the shape of a cloth rope in one go, and only when one of its ends has moved."));
+                "Works out the shape of a cloth rope in one go, and only when one of its ends has moved. Those out of sight are looked at a few times a second."));
             RestItems = Config.Bind("World", "Rest items lying still", true, new ConfigDescription(
-                "Shop goods and stowed cargo that lie still out of reach stop checking every frame whether they have moved. They wake when " +
-                "you come near or anything moves them."));
+                "Shop goods out of reach and everything lying still aboard your ship stop checking every frame whether they have moved. They " +
+                "wake when anything moves them or is done to them."));
             RestShops = Config.Bind("World", "Rest shops and crates", true, new ConfigDescription(
                 "Shop shelves with their goods out, and empty crates, stop working every frame. Things stowed in a crate are moved only " +
                 "when the crate has moved."));
+            RunningWeight = Config.Bind("World", "Running ship weight", true, new ConfigDescription(
+                "The game weighs everything aboard anew at every physics step. This asks only what may have moved; the weight and balance are the same."));
+            SteadyIslands = Config.Bind("World", "Steady far islands", true, new ConfigDescription(
+                "The game moves every island on the horizon a little with each bob of your ship, which is surprisingly costly. This moves " +
+                "one only when the difference would show, a tenth of a pixel."));
+            NearSeaFloor = Config.Bind("Rendering", "Sea floor in reach only", true, new ConfigDescription(
+                "The ocean draws the sea floor of every island in the world into its depth maps each frame, though the maps reach only a " +
+                "kilometre around you. This draws those in reach. The sea looks the same."));
+            LateOcean = Config.Bind("Rendering", "Ocean with the drawing", true, new ConfigDescription(
+                "Hands the ocean's work to the graphics card when the camera starts to draw rather than among the scripts, so Unity " +
+                "brings what moved up to date once a frame, not twice. The sea looks the same."));
             CoreAffinity.Apply();
             Cores.SettingChanged += (s, e) => CoreAffinity.Apply();
             CustomCores.SettingChanged += (s, e) => CoreAffinity.Apply();
@@ -77,9 +96,14 @@ namespace SailwindPerformance
             // One at a time, so a part the game no longer matches does not take the others with it.
             Install("outline pass", () => OutlinePass.Install(_harmony));
             Install("ropes", () => Ropes.Install(_harmony));
+            Install("ship shadows", () => ShipShadows.Install(_harmony));
             Install("resting items", () => RestingItems.Install(_harmony));
+            Install("ship weight", () => ShipWeight.Install(_harmony));
             Install("shops", () => Shops.Install(_harmony));
             Install("crates", () => Crates.Install(_harmony));
+            Install("sea floor", () => SeaFloor.Install(_harmony));
+            Install("ocean timing", () => OceanTiming.Install(_harmony));
+            Install("far islands", () => FarIslands.Install(_harmony));
 
             bool jobs = Array.Exists(Environment.GetCommandLineArgs(), a => a.Equals("-force-gfx-jobs", StringComparison.OrdinalIgnoreCase));
             Log.LogInfo(jobs ? "Graphics jobs: requested on the command line."
@@ -106,12 +130,14 @@ namespace SailwindPerformance
             {
                 _peopleInstalled = true;   // by the first frame every other mod is there
                 Install("people", () => People.Install(_harmony));
+                Install("Cape Mercy", () => FarIslands.InstallCapeMercy(_harmony));
             }
             TinyThings.Update();
             RestingItems.Update();
             Shops.Update();
             Crates.Update();
             Ropes.Update();
+            ShipShadows.Update();
             if (UnityEngine.Time.unscaledTime < _nextCameraCheck) return;
             _nextCameraCheck = UnityEngine.Time.unscaledTime + 1f;
             OutlinePass.UpdatePaintCamera();
@@ -140,10 +166,15 @@ namespace SailwindPerformance
             Undo(report, "paint camera", OutlinePass.RestorePaintCamera);
             Undo(report, "tiny things", TinyThings.Clear);
             Undo(report, "people", People.Clear);
+            Undo(report, "ship shadows", ShipShadows.Clear);
             Undo(report, "resting items", RestingItems.Clear);
+            Undo(report, "ship weight", ShipWeight.Clear);
             Undo(report, "shops", Shops.Clear);
             Undo(report, "crates", Crates.Clear);
             Undo(report, "ropes", Ropes.Clear);
+            Undo(report, "far islands", FarIslands.Clear);
+            Undo(report, "sea floor", SeaFloor.Clear);
+            Undo(report, "ocean timing", OceanTiming.Clear);
             Undo(report, "cores", CoreAffinity.Restore);
             return report;
         }
