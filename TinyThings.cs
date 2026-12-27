@@ -18,6 +18,8 @@ namespace SailwindPerformance
         // Everything in the world is walked a few objects a frame, over and over, since ports and other mods bring and
         // take things away all the time. A pass takes a few seconds.
         private const int PerFrame = 40;
+        // Once it has been round, with no island come or gone lately, there is little new to find.
+        private const int PerFrameLater = 10;
         private const float Rest = 15f;
         // Larger things never get that small before their island is gone (m).
         private const float Largest = 4f;
@@ -32,7 +34,7 @@ namespace SailwindPerformance
         private static readonly HashSet<int> Known = new HashSet<int>();
         private static bool _on;
         private static float _height, _nextPass;
-        private static int _check;
+        private static int _check, _rounds, _scenes;
 
         internal static int Count => Groups.Count;
 
@@ -50,10 +52,20 @@ namespace SailwindPerformance
                 Begin();
                 _nextPass = Time.unscaledTime + Rest;
             }
-            for (int i = 0; i < PerFrame && Walk.Count > 0; i++)
+            if (_scenes != SceneManager.sceneCount)
+            {
+                _scenes = SceneManager.sceneCount;
+                _rounds = 0;
+                // The pass on its way does not have the island that came.
+                Walk.Clear();
+                _nextPass = Mathf.Min(_nextPass, Time.unscaledTime + 1f);
+            }
+            for (int i = _rounds < 2 ? PerFrame : (Time.frameCount & 1) * PerFrameLater; i > 0 && Walk.Count > 0; i--)
             {
                 Visit(Walk.Pop());
-                if (Walk.Count == 0) _nextPass = Time.unscaledTime + Rest;
+                if (Walk.Count > 0) continue;
+                _nextPass = Time.unscaledTime + Rest;
+                _rounds++;
             }
             for (int i = 0; i < PerFrame && Own.Count > 0; i++)
             {
@@ -82,6 +94,7 @@ namespace SailwindPerformance
             Done.Clear();
             Known.Clear();
             _nextPass = 0f;
+            _rounds = 0;
             _on = false;
         }
 
@@ -110,6 +123,8 @@ namespace SailwindPerformance
                 foreach (GameObject root in Roots) Walk.Push(root.transform);
             }
             if (world) Walk.Push(world);
+            foreach (Transform ship in FreeShips.Ships)
+                if (ship) Walk.Push(ship);
         }
 
         private static void Visit(Transform t)

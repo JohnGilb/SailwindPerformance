@@ -159,7 +159,8 @@ namespace SailwindPerformance
             if (speed > 0f) _clock += (double)Time.deltaTime * speed;
             bool on = Plugin.RestFood.Value;
             int frame = Time.frameCount;
-            for (int i = Pieces.Count - 1; i >= 0; i--)
+            // A quarter of it each frame.
+            for (int i = Pieces.Count - 1 - (frame & 3); i >= 0; i -= 4)
             {
                 Piece p = Pieces[i];
                 bool busy = !on || Busy(p);

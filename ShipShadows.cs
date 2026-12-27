@@ -54,7 +54,7 @@ namespace SailwindPerformance
         private const int VerticesPerBatch = 30000;
         private const int MostBatches = 28;
         // Every piece is looked at once in this many frames.
-        private const int Round = 8;
+        private const int Round = 16;
         private const float Shifted = 0.005f * 0.005f;
         private const float Turned = 0.99999f;  // cosine of half the angle: about half a degree
 
@@ -70,7 +70,7 @@ namespace SailwindPerformance
         private static Transform _ship;
         private static Quaternion _back;
         private static Vector3 _shipAt;
-        private static float _nextScan;
+        private static float _nextScan, _nextLook;
         private static int _next;
         private static IEnumerator _build;
         private static Mesh _pending;
@@ -143,7 +143,7 @@ namespace SailwindPerformance
             _reader = null;
             _material = null;
             _ship = null;
-            _nextScan = 0f;
+            _nextScan = _nextLook = 0f;
             _next = 0;
         }
 
@@ -330,6 +330,8 @@ namespace SailwindPerformance
         {
             if (_build == null)
             {
+                if (now < _nextLook) return;
+                _nextLook = now + 0.5f;
                 int ready = 0;
                 bool waited = false;
                 foreach (Piece p in Pieces)
@@ -366,7 +368,7 @@ namespace SailwindPerformance
             foreach (Mesh mesh in all.Select(p => p.Mesh).Distinct().ToList())
             {
                 if (!mesh || Sources.ContainsKey(mesh)) continue;
-                Sources[mesh] = Read(mesh);
+                Sources[mesh] = Read(mesh) ?? StandIn(mesh);
                 yield return null;
             }
             foreach (Piece p in all)
@@ -463,6 +465,39 @@ namespace SailwindPerformance
 
         private static bool Unchanged(Piece p) => p.In == null && p.Renderer && p.Filter && p.Renderer.enabled && p.Renderer.gameObject.activeInHierarchy
             && p.Renderer.shadowCastingMode == ShadowCastingMode.On && p.At.IsChildOf(_ship) && Same(p);
+
+        // The game's commonest cargo cannot be read either way. For their shadow a plain box or barrel does, a little within the
+        // real one so that it does not darken its recesses.
+        private static Source StandIn(Mesh mesh)
+        {
+            bool box = mesh.name == "crate" || mesh.name == "crate_tobacco", barrel = mesh.name == "barrel_closed" || mesh.name == "barrel_smol";
+            Vector3 middle = mesh.bounds.center, half = mesh.bounds.extents * 0.94f;
+            if (!box && !barrel || half.x < 0.01f || half.y < 0.01f || half.z < 0.01f) return null;
+            // Rings of corners from the bottom up, closed at both ends: four for a box, more for a barrel, which is widest in the middle.
+            int round = box ? 4 : 14, rings = box ? 2 : 4;
+            var points = new List<Vector3>();
+            for (int r = 0; r < rings; r++)
+                for (int i = 0; i < round; i++)
+                {
+                    float up = 2f * r / (rings - 1) - 1f;
+                    float turn = (i + 0.5f) * 2f * Mathf.PI / round;
+                    float wide = box ? Mathf.Sqrt(2f) : 1f - 0.17f * up * up;
+                    points.Add(middle + Vector3.Scale(half, new Vector3(Mathf.Cos(turn) * wide, up, Mathf.Sin(turn) * wide)));
+                }
+            var corners = new List<int>();
+            for (int r = 0; r + 1 < rings; r++)
+                for (int i = 0; i < round; i++)
+                {
+                    int a = r * round + i, b = r * round + (i + 1) % round;
+                    corners.AddRange(new[] { a, a + round, b, b, a + round, b + round });
+                }
+            int top = (rings - 1) * round;
+            for (int i = 1; i + 1 < round; i++)
+                corners.AddRange(new[] { 0, i, i + 1, top, top + i + 1, top + i });
+            var normals = new Vector3[points.Count];
+            for (int i = 0; i < normals.Length; i++) normals[i] = (points[i] - middle).normalized;
+            return new Source { Vertices = points.ToArray(), Normals = normals, Triangles = corners.ToArray() };
+        }
 
         // The processor has no copy of most of the game's meshes, but a skinned renderer can bake one that can be read.
         private static Source Read(Mesh mesh)

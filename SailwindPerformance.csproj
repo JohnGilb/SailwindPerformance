@@ -43,6 +43,10 @@
       <HintPath>D:\Program Files (x86)\Steam\steamapps\common\Sailwind\Sailwind_Data\Managed\Assembly-CSharp.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="Oculus.VR">
+      <HintPath>D:\Program Files (x86)\Steam\steamapps\common\Sailwind\Sailwind_Data\Managed\Oculus.VR.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="System" />
     <Reference Include="System.Core" />
     <Reference Include="UnityEngine">
@@ -59,6 +63,14 @@
     </Reference>
     <Reference Include="UnityEngine.PhysicsModule">
       <HintPath>D:\Program Files (x86)\Steam\steamapps\common\Sailwind\Sailwind_Data\Managed\UnityEngine.PhysicsModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEngine.ParticleSystemModule">
+      <HintPath>D:\Program Files (x86)\Steam\steamapps\common\Sailwind\Sailwind_Data\Managed\UnityEngine.ParticleSystemModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEngine.AudioModule">
+      <HintPath>D:\Program Files (x86)\Steam\steamapps\common\Sailwind\Sailwind_Data\Managed\UnityEngine.AudioModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.AnimationModule">
@@ -79,6 +91,8 @@
     <Compile Include="CoreAffinity.cs" />
     <Compile Include="OutlinePass.cs" />
     <Compile Include="TinyThings.cs" />
+    <Compile Include="MainCamera.cs" />
+    <Compile Include="Memory.cs" />
     <Compile Include="MeshReader.cs" />
     <Compile Include="People.cs" />
     <Compile Include="Ropes.cs" />
@@ -92,9 +106,18 @@
     <Compile Include="SunkenLand.cs" />
     <Compile Include="OtherMods.cs" />
     <Compile Include="Food.cs" />
+    <Compile Include="FreeShips.cs" />
+    <Compile Include="SailShadows.cs" />
+    <Compile Include="Winches.cs" />
+    <Compile Include="Fittings.cs" />
+    <Compile Include="FarScripts.cs" />
+    <Compile Include="Skies.cs" />
+    <Compile Include="FarEffects.cs" />
     <Compile Include="Hammocks.cs" />
     <Compile Include="Cargo.cs" />
     <Compile Include="OceanTiming.cs" />
+    <Compile Include="OceanPatches.cs" />
+    <Compile Include="Waves.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="README.md" />

@@ -8,16 +8,23 @@ Sailwind is mostly limited by the processor, so that is where the savings are:
 - **Unused cameras:** skips the item outline and hull painting cameras when they have nothing to show.
 - **Distant details:** skips parts of far-off islands that are smaller than a couple of pixels.
 - **People:** draws each person as one mesh instead of 13 to 17, and switches the unused pieces off.
-- **Lantern shadows:** everything lying still on your ship casts its shadow through a few combined meshes instead of piece by piece.
+- **Lantern shadows:** everything lying still on your ship casts its shadow through a few combined meshes instead of piece by piece, crates and barrels with a simple box or barrel shape. Optionally, ropes cast none at night (off by default).
 - **Ropes:** works out a rope's shape only when one of its ends has moved, and less often for ropes out of sight.
-- **Items, shops and crates:** lets things that are lying still, on land or aboard, stop checking every frame whether they have moved.
+- **Items, shops and crates:** lets things that are lying still, on land or aboard, stop checking every frame whether they have moved. At sea, those out of reach cannot be touched until you come near.
+- **Winches, doors, bollards, ladders:** stop asking every frame whether somebody looks at them, until somebody does.
 - **Far islands:** moves an island on the horizon only when the difference would show, not with every bob of the ship.
-- **Sunken land:** islands beyond the horizon are lowered into the sea; their ground is switched off while it is deep down.
-- **Other mods:** the lamps, sounds and people of far islands (Cape Mercy, Tamarack) and the rope search of Breathing Lateens run every few frames.
+- **Sunken land:** islands beyond the horizon are lowered into the sea; their ground, rocks and houses are switched off while they are deep down.
+- **Far places:** harbours, birds, flames, smoke and sounds kilometres away work a few times a second, or wait until you can see or hear them.
+- **Other mods:** the lamps, sounds and people of far islands (Cape Mercy, Tamarack), the rope search of Breathing Lateens and a few other small jobs run less often.
 - **Food:** dries and spoils once a second, by as much as the time that went by, instead of a tiny bit every frame.
-- **Hammocks and cargo:** hammocks of Hanging Hammocks stop swinging while out of sight, and EconomyOverhaul's cargo keeps its wetness clocks every fourth frame.
+- **Hammocks and cargo:** hammocks of Hanging Hammocks stop swinging while out of sight, and EconomyOverhaul's cargo keeps its wetness clocks every eighth frame.
 - **Sea floor:** the ocean takes in only the islands near you, not every one in the world.
-- **Ocean:** its work goes to the graphics card together with the rest of the picture.
+- **Ocean:** its work goes to the graphics card together with the rest of the picture, and what all its patches share is worked out once.
+- **Sky:** its colours are mixed in the materials there are, instead of making and destroying new ones each frame.
+- **Ships:** kept apart from the rest of the world, so Unity does not go through every island when one of them moves.
+- **Sails:** how much they take the wind from each other is worked out two or three times a second instead of ten.
+- **Camera:** looked up once a frame for the game and all its mods.
+- **Memory:** cleaned up less often and preferably while you sleep, and autosaves stop the game for about half as long.
 - **Ship weight:** adds up the weight of what is aboard from what has moved, instead of asking everything each time.
 
 Each change has its own setting, in the mod's config file or in game with a BepInEx configuration manager.

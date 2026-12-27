@@ -76,13 +76,9 @@ namespace SailwindPerformance
             return false;
         }
 
-        // By its cloth (any camera, and the lamps that throw its shadow), and by a ball that takes in the ropes.
-        private static bool Seen(object hammock, Transform at)
+        /// <summary>Whether the player's camera may take in anything of a ball. Yes if there is no camera.</summary>
+        internal static bool InView(Vector3 centre, float reach)
         {
-            Renderer[] cloth = _cloth(hammock);
-            if (cloth == null) return true;
-            foreach (Renderer r in cloth)
-                if (r && r.isVisible) return true;
             if (_frame != Time.frameCount)
             {
                 _frame = Time.frameCount;
@@ -91,15 +87,24 @@ namespace SailwindPerformance
                 if (_camera) GeometryUtility.CalculateFrustumPlanes(camera, View);
             }
             if (!_camera) return true;
+            for (int i = 0; i < 4; i++)   // the sides
+                if (View[i].GetDistanceToPoint(centre) < -reach) return false;
+            return true;
+        }
+
+        // By its cloth (any camera, and the lamps that throw its shadow), and by a ball that takes in the ropes.
+        private static bool Seen(object hammock, Transform at)
+        {
+            Renderer[] cloth = _cloth(hammock);
+            if (cloth == null) return true;
+            foreach (Renderer r in cloth)
+                if (r && r.isVisible) return true;
             float reach = 2f;
             Vector3[] top = _top(hammock);
             if (top != null)
                 foreach (Vector3 hook in top) reach = Mathf.Max(reach, hook.magnitude);
             reach += 0.5f;
-            Vector3 centre = at.position;
-            for (int i = 0; i < 4; i++)   // the sides
-                if (View[i].GetDistanceToPoint(centre) < -reach) return false;
-            return true;
+            return InView(at.position, reach);
         }
 
         // Copies whether the hammock is shown and outlined to its parts, by reflection. Only an outline changes often.

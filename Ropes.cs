@@ -1,6 +1,7 @@
 using HarmonyLib;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace SailwindPerformance
 {
@@ -23,6 +24,8 @@ namespace SailwindPerformance
             internal Transform Attachment, Parent;
             internal ClothRope Cloth;
             internal SkinnedMeshRenderer Skin;
+            internal bool NoShadow;
+            internal bool ByUs;               // we tell Unity where it is
             internal bool Unseen;             // left alone since it was last on screen
             internal float LookAt;            // an unseen one is looked at again then
             internal float ShapedAt;
@@ -52,16 +55,120 @@ namespace SailwindPerformance
         internal static void Install(Harmony harmony) =>
             harmony.Patch(AccessTools.Method(typeof(RopeEffect), "LateUpdate"), new HarmonyMethod(typeof(Ropes), nameof(Before)));
 
-        internal static void Clear() => States.Clear();
+        internal static void Clear()
+        {
+            foreach (var away in Away)
+                if (away.Key) away.Key.enabled = true;
+            Away.Clear();
+            foreach (State state in States.Values)
+            {
+                Measured(state, true);
+                Shadow(state, true);
+            }
+            _bare = false;
+            States.Clear();
+        }
+
+        // The game has Unity bend every rope anew in every frame, seen or not, to learn where it is. Where it can reach is known
+        // from its curve, so Unity need not look.
+        private static void Measured(State state, bool byUnity)
+        {
+            if (state.ByUs == !byUnity || !state.Skin) return;
+            state.ByUs = !byUnity;
+            state.Skin.updateWhenOffscreen = byUnity;
+        }
+
+        // Half the thickness of the thickest rope, with room to spare.
+        private const float Thick = 0.08f;
+
+        private static void Bound(State state)
+        {
+            Transform root = state.Skin.rootBone;
+            if (!root) return;
+            Vector3 size = root.lossyScale;
+            float least = Mathf.Min(Mathf.Abs(size.x), Mathf.Min(Mathf.Abs(size.y), Mathf.Abs(size.z)));
+            if (least < 1e-3f) return;
+            Matrix4x4 into = root.worldToLocalMatrix;
+            Vector3 low = into.MultiplyPoint3x4(Points[0]), high = low;
+            for (int i = 1; i < Sections; i++)
+            {
+                Vector3 p = into.MultiplyPoint3x4(Points[i]);
+                low = Vector3.Min(low, p);
+                high = Vector3.Max(high, p);
+            }
+            var bounds = new Bounds();
+            bounds.SetMinMax(low, high);
+            bounds.Expand(2f * Thick / least);
+            state.Skin.localBounds = bounds;
+            Measured(state, false);
+        }
+
+        // Ropes too far off to be drawn look at how far that is every 5 to 8 seconds; until then they need not run at all.
+        private static readonly List<KeyValuePair<RopeEffect, float>> Away = new List<KeyValuePair<RopeEffect, float>>();
+        private static int _next;
+
+        private static void WatchAway()
+        {
+            float now = Time.time;
+            bool all = !Plugin.CheaperRopes.Value || GameState.shipyardUpdatingOrder;
+            for (int n = all ? Away.Count : Mathf.Min(Away.Count, 12); n > 0 && Away.Count > 0; n--)
+            {
+                if (--_next < 0 || _next >= Away.Count) _next = Away.Count - 1;
+                RopeEffect rope = Away[_next].Key;
+                if (rope && !rope.enabled)
+                {
+                    if (!all && now < Away[_next].Value && OutOfRange(rope) && rope.attachment) continue;
+                    if (now >= Away[_next].Value) Timer(rope) = 0f;
+                    rope.enabled = true;
+                }
+                Away[_next] = Away[Away.Count - 1];
+                Away.RemoveAt(Away.Count - 1);
+            }
+        }
+
+        // The game has seen to it that it is not drawn before it is left.
+        private static bool Leave(RopeEffect rope)
+        {
+            float left = Timer(rope);
+            ClothRope cloth = Cloth(rope);
+            LineRenderer line = Line(rope);
+            if (!OutOfRange(rope) || left <= 0.5f || !rope.attachment || GameState.shipyardUpdatingOrder || !cloth || cloth.gameObject.activeSelf || !line || line.enabled)
+                return false;
+            Away.Add(new KeyValuePair<RopeEffect, float>(rope, Time.time + left));
+            rope.enabled = false;
+            return true;
+        }
 
         internal static void Update()
         {
+            WatchAway();
+            if (Time.unscaledTime >= _nextDusk) Dusk();
             if (Time.unscaledTime < _nextPurge) return;
             _nextPurge = Time.unscaledTime + 60f;
             foreach (RopeEffect rope in States.Keys)
                 if (!rope) Gone.Add(rope);
             foreach (RopeEffect rope in Gone) States.Remove(rope);
             Gone.Clear();
+        }
+
+        // By night only lamps throw the shadow of a rope, one by one.
+        private static float _nextDusk;
+        private static bool _bare;
+
+        private static void Dusk()
+        {
+            _nextDusk = Time.unscaledTime + 2f;
+            bool bare = Plugin.NoRopeShadows.Value && Sun.sun && Sun.sun.GetNightLerp() > 0.9f;
+            if (!bare && !_bare) return;
+            _bare = bare;
+            foreach (State state in States.Values) Shadow(state, !bare);
+        }
+
+        private static void Shadow(State state, bool on)
+        {
+            if (state.NoShadow != on || !state.Skin) return;
+            state.NoShadow = !on;
+            state.Skin.shadowCastingMode = on ? ShadowCastingMode.On : ShadowCastingMode.Off;
         }
 
         // Another mod that changes one of the steps in between would be left out, so then the game's own way stays.
@@ -80,6 +187,7 @@ namespace SailwindPerformance
         private static bool Before(RopeEffect __instance)
         {
             RopeEffect rope = __instance;
+            if (Plugin.CheaperRopes.Value && Settings.clothRopes && Time.timeScale > 0f && OutOfRange(rope) && Leave(rope)) return false;
             // Everything unusual is the game's: no attachment, too far off, not a cloth rope, just made, time to look at the distance.
             if (!Plugin.CheaperRopes.Value || !Settings.clothRopes || OutOfRange(rope) || Timer(rope) <= 0f || GameState.shipyardUpdatingOrder) return Own(rope);
             Transform attachment = rope.attachment;
@@ -93,6 +201,8 @@ namespace SailwindPerformance
             if (!state.Shaped || state.Attachment != attachment || state.Cloth != cloth || state.Parent != parent)
             {
                 // The game shapes it once, which also sizes the rope to its sail.
+                Measured(state, true);
+                Shadow(state, true);
                 state.Attachment = attachment;
                 state.Cloth = cloth;
                 state.Skin = cloth.skinned;
@@ -106,8 +216,8 @@ namespace SailwindPerformance
             Timer(rope) -= Time.deltaTime;
             float length = rope.currentRopeLength = Mathf.Clamp01(rope.currentRopeLength);
             float now = Time.unscaledTime;
-            // Nor does any lamp draw it for its shadow.
-            bool unseen = now < state.Until && state.Skin && !state.Skin.isVisible;
+            // Unity also calls one visible that only a lamp draws, for its shadow.
+            bool unseen = now < state.Until && state.Skin && (!state.Skin.isVisible || !InView(state.Skin.bounds));
             if (unseen && state.Unseen && now < state.LookAt) return false;
             state.Unseen = unseen;
 
@@ -137,17 +247,24 @@ namespace SailwindPerformance
             LineRenderer line = Line(rope);
             if (line && line.enabled) line.enabled = false;
             Shape(rope, cloth, self, attachment, selfAt, attachedAt);
+            if (state.Skin) Bound(state);
             state.SelfTurn = self.localRotation;
             state.AttachedTurn = attachment.localRotation;
             if (!cloth.gameObject.activeSelf) cloth.gameObject.SetActive(true);
             return false;
         }
 
+        private static bool InView(Bounds bounds) => Hammocks.InView(bounds.center, bounds.extents.magnitude);
+
         // The game has the rope this frame: whatever was known about it may be stale afterwards.
         private static bool Own(RopeEffect rope)
         {
             State state;
-            if (States.TryGetValue(rope, out state)) state.Until = 0f;
+            if (States.TryGetValue(rope, out state))
+            {
+                state.Until = 0f;
+                Measured(state, true);
+            }
             return true;
         }
 

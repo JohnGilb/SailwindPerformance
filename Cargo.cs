@@ -9,20 +9,30 @@ namespace SailwindPerformance
 {
     /// <summary>
     /// EconomyOverhaul works out how wet each piece of cargo is every two seconds, but keeps the clocks for it in every frame.
-    /// Cargo lying still aboard has that done in every fourth frame, the one in which the mod also looks whether the piece has
+    /// Cargo lying still aboard has that done in every fourth frame, or eighth, the one in which the mod also looks whether the piece has
     /// moved, with the time of all four.
     /// </summary>
     internal static class Cargo
     {
         private const int Turns = 4;   // PoseEvery in EconomyOverhaul
+        private const int Frames = 8;   // a piece whose own script is off is seen to once in this many
 
         private static AccessTools.FieldRef<object, bool> _settled;
         private static AccessTools.FieldRef<object, ShipItem> _item;
         private static AccessTools.FieldRef<object, int> _poseFrame;
-        private static readonly float[] Scaled = new float[Turns], Real = new float[Turns];
-        private static float _scaled, _real;
+        private static readonly float[] Scaled = new float[Frames], Real = new float[Frames];
+        private static float _scaled, _real, _allScaled, _allReal;
         private static int _replaced;
         private static bool _whole;   // this piece is told the time of all its frames
+        private static bool _ours;    // and it is one whose script is off
+
+        // Those lying still, by the frame of four in which they are seen to; their own script is off.
+        private sealed class Piece { internal MonoBehaviour Of; internal Action Run; internal int Half; }
+        private static int _half;
+        private static readonly List<Piece>[] Still = { new List<Piece>(), new List<Piece>(), new List<Piece>(), new List<Piece>() };
+        private static MethodInfo _update;
+
+        internal static int StillCount => Still[0].Count + Still[1].Count + Still[2].Count + Still[3].Count;
 
         /// <summary>Called once every mod is there.</summary>
         internal static void Install(Harmony harmony)
@@ -35,6 +45,7 @@ namespace SailwindPerformance
             _item = Field<ShipItem>(t, "item");
             _poseFrame = Field<int>(t, "poseFrame");
             MethodInfo update = AccessTools.DeclaredMethod(t, "LateUpdate") ?? throw new MissingMethodException(t.Name, "LateUpdate");
+            _update = update;
             _replaced = 0;
             harmony.Patch(update, transpiler: new HarmonyMethod(typeof(Cargo), nameof(GivenTime)));
             if (_replaced != 4)
@@ -69,27 +80,95 @@ namespace SailwindPerformance
             }
         }
 
-        private static float ScaledTime() => _whole ? _scaled : Time.deltaTime;
-        private static float RealTime() => _whole ? _real : Time.unscaledDeltaTime;
+        private static float ScaledTime() => _whole ? _ours ? _allScaled : _scaled : Time.deltaTime;
+        private static float RealTime() => _whole ? _ours ? _allReal : _real : Time.unscaledDeltaTime;
 
         internal static void Update()
         {
             if (_settled == null) return;
-            int i = Time.frameCount % Turns;
+            int i = Time.frameCount % Frames;
             Scaled[i] = Time.deltaTime;
             Real[i] = Time.unscaledDeltaTime;
-            _scaled = Scaled[0] + Scaled[1] + Scaled[2] + Scaled[3];
-            _real = Real[0] + Real[1] + Real[2] + Real[3];
+            _scaled = _real = _allScaled = _allReal = 0f;
+            for (int back = 0; back < Frames; back++)
+            {
+                int at = (i + Frames - back) % Frames;
+                _allScaled += Scaled[at];
+                _allReal += Real[at];
+                if (back >= Turns) continue;
+                _scaled += Scaled[at];
+                _real += Real[at];
+            }
+        }
+
+        /// <summary>With the other scripts' LateUpdate, where the mod does it.</summary>
+        internal static void LateUpdate()
+        {
+            if (_settled == null) return;
+            int frame = Time.frameCount;
+            for (int b = 0; b < Turns; b++)
+            {
+                List<Piece> pieces = Still[b];
+                if (pieces.Count == 0 || Plugin.RestCargo.Value && (frame + b) % Turns != 0) continue;
+                for (int i = pieces.Count - 1; i >= 0; i--)
+                {
+                    Piece p = pieces[i];
+                    if (Plugin.RestCargo.Value && ((frame + b) / Turns & 1) != p.Half) continue;
+                    if (p.Of && Plugin.RestCargo.Value && Lies(p.Of))
+                    {
+                        if (p.Of.enabled) p.Of.enabled = false;
+                        if (!p.Of.gameObject.activeInHierarchy) continue;
+                        try
+                        {
+                            _ours = true;
+                            p.Run();
+                            _ours = false;
+                            continue;
+                        }
+                        catch (Exception e)
+                        {
+                            _ours = false;
+                            Debug.LogException(e);   // as Unity would, and from now on it is Unity's again
+                        }
+                    }
+                    if (p.Of) p.Of.enabled = true;
+                    pieces[i] = pieces[pieces.Count - 1];
+                    pieces.RemoveAt(pieces.Count - 1);
+                }
+            }
+        }
+
+        internal static void Clear()
+        {
+            foreach (List<Piece> pieces in Still)
+            {
+                foreach (Piece p in pieces)
+                    if (p.Of) p.Of.enabled = true;
+                pieces.Clear();
+            }
+        }
+
+        private static bool Lies(object piece)
+        {
+            if (!_settled(piece)) return false;
+            ShipItem item = _item(piece);
+            return (object)item != null && (object)item.held == null && !item.IsLookedAt() && (object)item.currentActualBoat != null;
         }
 
         // Loose cargo (it samples the sea), what is being moved and what is looked at run as before.
         private static bool Turn(object __instance)
         {
             _whole = false;
-            if (!_settled(__instance) || !Plugin.RestCargo.Value) return true;
-            ShipItem item = _item(__instance);
-            if ((object)item == null || (object)item.held != null || item.IsLookedAt() || (object)item.currentActualBoat == null) return true;
-            return _whole = (Time.frameCount + _poseFrame(__instance)) % Turns == 0;
+            if (!Plugin.RestCargo.Value || !Lies(__instance)) return true;
+            int turn = _poseFrame(__instance);
+            _whole = (Time.frameCount + turn) % Turns == 0;
+            var script = (MonoBehaviour)__instance;
+            if (_whole && script.enabled)
+            {
+                script.enabled = false;
+                Still[(turn % Turns + Turns) % Turns].Add(new Piece { Half = _half ^= 1, Of = script, Run = (Action)Delegate.CreateDelegate(typeof(Action), script, _update) });
+            }
+            return _whole;
         }
     }
 }

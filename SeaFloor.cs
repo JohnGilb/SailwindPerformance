@@ -17,7 +17,11 @@ namespace SailwindPerformance
 
         private static readonly Dictionary<ILodDataInput, Bounds> Near = new Dictionary<ILodDataInput, Bounds>();
         private static readonly Dictionary<ILodDataInput, Renderer> Drawn = new Dictionary<ILodDataInput, Renderer>();
+        private const float Spare = 400f;
         private static bool _sorting;
+        private static int _nextLook, _inputs;
+        private static float _reach;
+        private static Vector3 _centre;
         private static Texture _empty;
 
         internal static void Install(Harmony harmony)
@@ -43,11 +47,16 @@ namespace SailwindPerformance
                 _empty = null;
                 return true;
             }
-            Near.Clear();
             Vector3 centre = ocean.Root.position;
             float reach = 2f * ocean.CalcLodScale(ocean.CurrentLodCount - 1) + Margin;
-            bool other = false;
+            RenderTexture map = __instance.DataTexture as RenderTexture;
             var inputs = RegisterLodDataInputBase.GetRegistrar(typeof(LodDataMgrSeaFloorDepth));
+            // At sea it is looked at again once a second, or when the player has moved on (or the world has, around them).
+            if (Time.frameCount < _nextLook && map && _empty == map && map.IsCreated() && inputs.Count == _inputs && reach <= _reach && (centre - _centre).sqrMagnitude < Spare * Spare / 4f)
+                return false;
+            Near.Clear();
+            bool nearly = false;
+            bool other = false;
             if (Drawn.Count > inputs.Count + 50) Drawn.Clear();
             foreach (KeyValuePair<int, ILodDataInput> item in inputs)
             {
@@ -55,8 +64,15 @@ namespace SailwindPerformance
                 if (!r) { other = true; continue; }
                 Bounds b = r.bounds;
                 if (Touches(b, centre, reach)) Near[item.Value] = b;
+                else nearly |= Touches(b, centre, reach + Spare);
             }
-            RenderTexture map = __instance.DataTexture as RenderTexture;
+            if (!nearly && Near.Count == 0 && !other)
+            {
+                _nextLook = Time.frameCount + 60;
+                _inputs = inputs.Count;
+                _reach = reach;
+                _centre = centre;
+            }
             if (Near.Count > 0 || other)
             {
                 _empty = null;

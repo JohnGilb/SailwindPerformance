@@ -76,8 +76,8 @@ namespace SailwindPerformance
 
         private static float PixelSize(Camera camera) => 2f * Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad) / Mathf.Max(1, camera.pixelHeight);
 
-        // How far a thing may be off, for each metre it is away.
-        private static float PerMetre()
+        /// <summary>How far a thing may be off (or how large it may be) unseen, for each metre it is away.</summary>
+        internal static float PerMetre()
         {
             if (_frame == Time.frameCount) return _perMetre;
             _frame = Time.frameCount;
@@ -89,7 +89,7 @@ namespace SailwindPerformance
             int count = Camera.GetAllCameras(_cameras);
             float finest = PixelSize(camera);
             for (int i = 0; i < count; i++)
-                if (!_cameras[i].orthographic) finest = Mathf.Min(finest, PixelSize(_cameras[i]));
+                if (!_cameras[i].orthographic && (_cameras[i].cullingMask & 1) != 0) finest = Mathf.Min(finest, PixelSize(_cameras[i]));
             return _perMetre = Tolerance * finest;
         }
     }

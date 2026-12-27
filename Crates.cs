@@ -15,8 +15,19 @@ namespace SailwindPerformance
         // Not a constant, so a test can set the old 1e-10.
         private static float _slack = 1e-6f;
 
+        private sealed class State
+        {
+            internal float Until;       // looked into again by then whatever happens
+            internal int Count;
+            internal int Turns = _turns++;
+            internal Transform Parent;
+            internal Vector3 At;
+            internal Quaternion Turn;
+        }
+
+        private static readonly Dictionary<CrateInventory, State> States = new Dictionary<CrateInventory, State>();
         private static readonly List<CrateInventory> Empty = new List<CrateInventory>();
-        private static int _next;
+        private static int _next, _turns;
         private static bool _othersChecked, _others;
 
         internal static int RestingCount => Empty.Count;
@@ -32,10 +43,12 @@ namespace SailwindPerformance
             foreach (CrateInventory crate in Empty)
                 if (crate) crate.enabled = true;
             Empty.Clear();
+            States.Clear();
         }
 
         private static void Filled(CrateInventory __instance)
         {
+            States.Remove(__instance);
             if (Empty.Remove(__instance)) __instance.enabled = true;
         }
 
@@ -80,9 +93,25 @@ namespace SailwindPerformance
                 return false;
             }
             CrateInventoryUI ui = CrateInventoryUI.instance;
-            if (ui.showingUI && ui.currentCrate == __instance) return false;
+            State state;
+            if (!States.TryGetValue(__instance, out state)) States[__instance] = state = new State();
+            if (ui.showingUI && ui.currentCrate == __instance)
+            {
+                state.Until = 0f;
+                return false;
+            }
+
+            // What is stowed is not seen, so it may lag a few frames behind a crate being carried.
+            if (state.Until > 0f && items.Count == state.Count && (Time.frameCount + state.Turns & 3) != 0) return false;
 
             Transform self = __instance.transform;
+            // What is in it hangs on the same ship as the crate, so it comes along while the crate lies still aboard.
+            Transform parent = self.parent;
+            Vector3 place = self.localPosition;
+            Quaternion lies = self.localRotation;
+            if (Time.unscaledTime < state.Until && items.Count == state.Count && parent == state.Parent
+                && Same(place, state.At, 1e-8f) && Same(lies, state.Turn)) return false;
+            bool settled = parent;
             Vector3 at = self.position;
             Quaternion turn = self.rotation;
             Transform boat = null, hull = null;
@@ -90,13 +119,16 @@ namespace SailwindPerformance
             Quaternion aboardTurn = turn;
             foreach (ShipItem item in items)
             {
+                if (!item) continue;
                 Transform thing = item.transform;
+                settled &= thing.parent == parent;
                 if (!Same(thing.position, at, _slack) || !Same(thing.rotation, turn)) thing.SetPositionAndRotation(at, turn);
                 if (!item.currentActualBoat) continue;
                 ItemRigidbody mover = item.itemRigidbodyC;
                 Rigidbody body = mover.GetBody();
                 if (!body.isKinematic)
                 {
+                    settled = false;
                     mover.ForceRigidbodyToWalkCol();   // it has a speed to keep, as the game does
                     continue;
                 }
@@ -111,6 +143,11 @@ namespace SailwindPerformance
                 Transform stand = mover.transform;
                 if (!Same(stand.position, aboardAt, 1e-6f) || !Same(stand.rotation, aboardTurn)) stand.SetPositionAndRotation(aboardAt, aboardTurn);
             }
+            state.Until = settled ? Time.unscaledTime + Random.Range(0.2f, 0.3f) : 0f;
+            state.Count = items.Count;
+            state.Parent = parent;
+            state.At = place;
+            state.Turn = lies;
             return false;
         }
 

@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace SailwindPerformance
 {
@@ -32,7 +33,24 @@ namespace SailwindPerformance
             internal float Height;
             internal readonly List<SkinnedMeshRenderer> Parts = new List<SkinnedMeshRenderer>();
             internal readonly List<Mesh> Meshes = new List<Mesh>();
+            internal readonly List<Spare> Spares = new List<Spare>();
+            internal int Stored, Look;
+            internal bool Stores, Settled;
+            internal bool Below;              // under a deck and out of sight, so nobody sees the shadow
         }
+
+        /// <summary>A piece of clothing a person does not wear, and where in their wardrobe it belongs.</summary>
+        private struct Spare
+        {
+            internal Transform Piece, Rack;
+            internal int Place;
+        }
+
+        // Everyone carries all 700 pieces of clothing there are, all but a dozen switched off. Unity still goes through them
+        // whenever the ship they stand on moves, so those of merged people are kept elsewhere meanwhile.
+        private const int StoredAtOnce = 60;
+        private const int LookedAtOnce = 40;
+        private static Transform _store;
 
         private static readonly Dictionary<int, Person> Known = new Dictionary<int, Person>();
         private static readonly List<Person> All = new List<Person>();
@@ -52,6 +70,7 @@ namespace SailwindPerformance
         private static FieldInfo _bodyRoot, _bodyFaded;
 
         internal static int Count => All.Count;
+        internal static int StoredPieces => All.Sum(p => p.Stored);
 
         internal static void Install(Harmony harmony)
         {
@@ -65,6 +84,7 @@ namespace SailwindPerformance
                 if (p[0].ParameterType == typeof(GameObject)) harmony.Patch(m, new HarmonyMethod(typeof(People), nameof(BeforeBody)));
                 else if (p[0].ParameterType == typeof(CharacterCustomizer)) harmony.Patch(m, new HarmonyMethod(typeof(People), nameof(BeforeCustomizer)));
             }
+            foreach (string name in new[] { "BuildLists", "UpdateModel" }) Before(harmony, typeof(CharacterCustomizer), name, nameof(BeforeOwn));
             // It also hides the player's body, and fades it out around the eyes, part by part.
             Type body = AccessTools.TypeByName("SailwindPlayerModel.SyntyBody");
             if (body != null)
@@ -86,6 +106,12 @@ namespace SailwindPerformance
         {
             MethodInfo m = AccessTools.Method(type, method);
             if (m != null) harmony.Patch(m, new HarmonyMethod(typeof(People), ours));
+        }
+
+        private static void BeforeOwn(CharacterCustomizer __instance)
+        {
+            Person person;
+            if (Known.TryGetValue(__instance.GetInstanceID(), out person) && person.Stored > 0) BeforeCustomizer(__instance);
         }
 
         private static void BeforeShown(object __instance) => GiveBack(__instance);
@@ -182,6 +208,10 @@ namespace SailwindPerformance
                 }
             }
             if (All.Count == 0) return;
+            // In turns: the rays of the one, the parts of the other.
+            int turn = Time.frameCount & 7;
+            if (turn == 0) Shade();
+            if ((turn & 3) != 2) return;
             if (++_check >= All.Count) _check = 0;
             Person one = All[_check];
             if (Changed(one)) Undo(one);
@@ -303,6 +333,70 @@ namespace SailwindPerformance
             Switch(person, false);
             Known[id] = person;
             All.Add(person);
+
+            person.Stores = Crewman(who.transform);
+            if (!person.Stores || !Plugin.StoreClothes.Value)
+            {
+                person.Settled = true;
+                yield break;
+            }
+            yield return null;
+            if (!Kept(person)) yield break;
+            foreach (SkinnedMeshRenderer r in who.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                Transform t = r.transform;
+                if (!r.gameObject.activeSelf && t.childCount == 0 && t.parent && t.parent != who.transform && r != whole)
+                    person.Spares.Add(new Spare { Piece = t, Rack = t.parent, Place = t.GetSiblingIndex() });
+            }
+            if (!_store)
+            {
+                _store = new GameObject("SP spare clothes").transform;
+                _store.gameObject.SetActive(false);
+            }
+            while (person.Stored < person.Spares.Count)
+            {
+                yield return null;
+                if (!Kept(person) || !_store) yield break;
+                for (int end = Mathf.Min(person.Stored + StoredAtOnce, person.Spares.Count); person.Stored < end; person.Stored++)
+                {
+                    Transform t = person.Spares[person.Stored].Piece;
+                    if (t) t.SetParent(_store, false);
+                }
+            }
+            person.Settled = true;
+        }
+
+        // Virtual Crew's own. Nobody copies those; the people of the land are copied by several mods, which want them whole.
+        private static bool Crewman(Transform t)
+        {
+            for (; t; t = t.parent)
+                if (t.name.StartsWith("VC_VisualCrew_", StringComparison.Ordinal)) return true;
+            return false;
+        }
+
+        private static bool Kept(Person p)
+        {
+            Person known;
+            return p.Root && Known.TryGetValue(p.Id, out known) && known == p;
+        }
+
+        // Each piece goes back to its own place: Player Model picks clothes by their number. Those of one rack were noted down
+        // in order, so what comes before a piece is there again when its turn comes.
+        private static void Unpack(Person p)
+        {
+            for (int i = 0; i < p.Stored; i++)
+            {
+                Spare s = p.Spares[i];
+                if (!s.Piece) continue;
+                if (s.Rack)
+                {
+                    s.Piece.SetParent(s.Rack, false);
+                    s.Piece.SetSiblingIndex(s.Place);
+                }
+                else UnityEngine.Object.Destroy(s.Piece.gameObject);
+            }
+            p.Stored = 0;
+            p.Spares.Clear();
         }
 
         private static void SetLevels(Person p)
@@ -346,9 +440,67 @@ namespace SailwindPerformance
                 if (!r || !r.gameObject.activeInHierarchy || r.enabled || r.sharedMesh != p.Meshes[i] || r.sharedMaterial != p.Material || r.HasPropertyBlock())
                     return true;
             }
+            // Somebody put on a piece that is not there.
+            for (int i = 0; i < LookedAtOnce && p.Stored > 0; i++)
+            {
+                p.Look = (p.Look + 1) % p.Stored;
+                Transform t = p.Spares[p.Look].Piece;
+                if (!t || t.gameObject.activeSelf) return true;
+            }
+            if (p.Stores && p.Settled && p.Stored > 0 != Plugin.StoreClothes.Value) return true;
             int layer = p.Parts[0].gameObject.layer;
             if (p.Whole.gameObject.layer != layer) p.Whole.gameObject.layer = layer;
-            if (p.Whole.shadowCastingMode != p.Parts[0].shadowCastingMode) p.Whole.shadowCastingMode = p.Parts[0].shadowCastingMode;
+            SetShadow(p);
+            return false;
+        }
+
+        private static void SetShadow(Person p)
+        {
+            ShadowCastingMode mode = p.Below ? ShadowCastingMode.Off : p.Parts[0].shadowCastingMode;
+            if (p.Whole.shadowCastingMode != mode) p.Whole.shadowCastingMode = mode;
+        }
+
+        // Whatever a ray meets by default, less the capsule around the ship's hull (layer 13), which people are inside of.
+        private const int CoverMask = Physics.DefaultRaycastLayers & ~(1 << 13);
+        private const float CoverHeight = 12f;
+        private static readonly RaycastHit[] Hits = new RaycastHit[8];
+        private static int _shade;
+
+        // One person at a time: a shadow that is a second late below deck is not missed.
+        private static void Shade()
+        {
+            if (++_shade >= All.Count) _shade = 0;
+            Person p = All[_shade];
+            Camera camera = Camera.main;
+            if (!p.Root || !p.Whole || p.Parts.Count == 0 || !p.Parts[0] || !camera) return;
+            bool below = false;
+            if (Plugin.NoHiddenShadows.Value)
+            {
+                Transform root = p.Root.transform;
+                Vector3 up = root.up, middle = root.position + up, eye = camera.transform.position;
+                below = Blocked(middle + up * 0.8f, Vector3.up, CoverHeight, root)
+                    && Hidden(eye, middle, root) && Hidden(eye, middle + up * 0.7f, root) && Hidden(eye, middle - up * 0.75f, root);
+            }
+            if (below == p.Below) return;
+            p.Below = below;
+            SetShadow(p);
+        }
+
+        private static bool Hidden(Vector3 eye, Vector3 point, Transform self)
+        {
+            Vector3 way = point - eye;
+            float far = way.magnitude;
+            return far > 1f && Blocked(eye, way / far, far - 0.4f, self);
+        }
+
+        private static bool Blocked(Vector3 from, Vector3 way, float far, Transform self)
+        {
+            int n = Physics.RaycastNonAlloc(from, way, Hits, far, CoverMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                Collider c = Hits[i].collider;
+                if (c && !c.transform.IsChildOf(self)) return true;
+            }
             return false;
         }
 
@@ -357,6 +509,7 @@ namespace SailwindPerformance
         {
             if (p.Lod) UnityEngine.Object.DestroyImmediate(p.Lod);
             if (p.Whole) UnityEngine.Object.DestroyImmediate(p.Whole.gameObject);
+            Unpack(p);
             Switch(p, true);
             Refused[p.Id] = Time.unscaledTime + 1f;
             if (p.Root) Again.Add(p.Root);
@@ -367,6 +520,7 @@ namespace SailwindPerformance
         {
             All.Remove(p);
             Known.Remove(p.Id);
+            Unpack(p);
             if (p.Mesh) UnityEngine.Object.Destroy(p.Mesh);
         }
 
