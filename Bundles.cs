@@ -232,6 +232,7 @@ namespace SailwindPerformance
             Bundles.Log = Logger;
             try
             {
+                var harmony = new Harmony("aaa.johngilb.sailwindperformance.modfiles");
                 // The setting itself belongs to the mod proper, which has not started yet.
                 var settings = new ConfigFile(Path.Combine(Paths.ConfigPath, Plugin.PLUGIN_ID + ".cfg"), false) { SaveOnConfigSet = false };
                 bool on = settings.Bind(Plugin.GameLoad, Plugin.UnpackedName, true).Value;
@@ -241,17 +242,31 @@ namespace SailwindPerformance
                     if (mod == null) return true;
                     return Plugin.UnpackedFor.TryGetValue(mod, out var own) ? own.Value : settings.Bind(Plugin.ModLoad, Plugin.UnpackedKey(mod), true).Value;
                 };
-                Bundles.Install(new Harmony("aaa.johngilb.sailwindperformance.modfiles"));
+                if (settings.Bind(Plugin.GameLoad, Plugin.ShortPathName, true).Value) Try("shorter file searches", ShortPath.Begin);
+                if (settings.Bind(Plugin.GameLoad, Plugin.LateSavesName, true).Value) Try("settings files written once", () => LateSaves.Begin(harmony));
+                Try("unpacked copies", () => { Bundles.Install(harmony); _bundles = true; });
             }
-            catch (Exception e) { Logger.LogError("Left out unpacked copies: " + e); enabled = false; }
+            catch (Exception e) { Logger.LogError("Left out what speeds up launching: " + e); }
         }
+
+        private void Try(string what, Action begin)
+        {
+            try { begin(); }
+            catch (Exception e) { Logger.LogError("Left out " + what + ": " + e); }
+        }
+
+        private void OnApplicationQuit() => LateSaves.End();
 
         private void Update()
         {
+            LateSaves.Update();
+            ShortPath.Update();
+            if (!_bundles) return;
             Bundles.Update();
             while (_known < Bundles.Mods.Count) Plugin.BindUnpacked(Bundles.Mods[_known++]);
         }
 
         private int _known;
+        private bool _bundles;
     }
 }

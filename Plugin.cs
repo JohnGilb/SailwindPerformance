@@ -84,6 +84,7 @@ namespace SailwindPerformance
                 _peopleInstalled = true;   // by the first frame every other mod is there
                 Install("people", () => People.Install(_harmony));
                 Install("other mods", () => OtherMods.Install(_harmony));
+                Install("Harun Ship's paint", () => HarunPaint.Install(_harmony));
                 Install("skies", () => Skies.Install(_harmony));
                 Install("food", () => Food.Install(_harmony));
                 Install("hammocks", () => Hammocks.Install(_harmony));

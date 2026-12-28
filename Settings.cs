@@ -67,6 +67,9 @@ namespace SailwindPerformance
         public static ConfigEntry<bool> LaterAutosaves;
         public static ConfigEntry<bool> UnpackedCopies;
         internal const string UnpackedName = "Unpacked copies of mod files";
+        internal const string ShortPathName = "Fewer file searches while launching";
+        internal const string LateSavesName = "Write settings files once while launching";
+        public static ConfigEntry<bool> QuickHarunPaint;
         public static ConfigEntry<bool> SpreadCape;
         public static ConfigEntry<bool> LateCapeSounds;
         public static ConfigEntry<bool> CapePeopleInTurn;
@@ -250,6 +253,12 @@ namespace SailwindPerformance
                 "Turn off to save disk space, or if models or pictures of several mods are missing. Takes effect at the next launch.\n" +
                 "Mods pack their models and pictures tightly, and the game unpacks them at every launch. This keeps unpacked copies in BepInEx/cache/SailwindPerformance, " +
                 "up to a gigabyte with many mods. They are made in the menu and used from the next launch on. Each mod has a switch of its own under Mod Load.");
+            Setting(GameLoad, ShortPathName, true,
+                "Turn off if a mod says at launch that it cannot find a file or program of its own. Takes effect at the next launch.\n" +
+                "For every method a mod changes, Windows looks for a file that is never there, in every folder of your computer's PATH. This has the game see only the folders of Windows until the menu is there. Your computer's settings are not touched.");
+            Setting(GameLoad, LateSavesName, true,
+                "Turn off if a mod's settings are lost or back to what they were after a launch. Takes effect at the next launch.\n" +
+                "While the mods start, a mod's settings file is written again for every setting in it. This writes each file once, after the last mod has started.");
             ShowLoading = Setting(GameLoad, "Say what loads in the background", true,
                 "In the top right corner of the screen, while this mod has something finish loading as you play, and for five seconds after it is done.");
             LaterAutosaves = Setting(GameLoad, "Autosave once loading is done", true,
@@ -270,6 +279,9 @@ namespace SailwindPerformance
             CapePeopleInTurn = Setting(ModLoad, "Cape Mercy: dress its people one at a time", true,
                 "Turn off if people are missing on Cape Mercy.\n" +
                 "The mod puts all of them together in a single frame. This does one every third of a second while you are far away.");
+            QuickHarunPaint = Setting(ModLoad, "Harun Ship: make its paint pictures faster", true,
+                "Turn off if the painted wood of Harun Ship looks wrong. Takes effect at the next launch.\n" +
+                "The mod makes grey copies of its wood pictures at every launch, for the shipyard to paint. This makes the same copies with all processor cores at once.");
             SpreadTamarack = Setting(ModLoad, "Tamarack Island: build the islands while you play", true,
                 "Turn off if Tamarack or the Dalkey Islands are missing or wrong after you load a game.\n" + Spreading);
             SpreadTerra = Setting(ModLoad, "Terra Incognita: build the islands while you play", true,

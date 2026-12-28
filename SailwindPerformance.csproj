@@ -144,6 +144,8 @@
     <Compile Include="Cargo.cs" />
     <Compile Include="OceanTiming.cs" />
     <Compile Include="Notice.cs" />
+    <Compile Include="Launch.cs" />
+    <Compile Include="HarunPaint.cs" />
     <Compile Include="OceanPatches.cs" />
     <Compile Include="Waves.cs" />
   </ItemGroup>
