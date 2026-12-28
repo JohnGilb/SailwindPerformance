@@ -57,8 +57,14 @@ namespace SailwindPerformance
             if (debug != null) harmony.Patch(debug, new HarmonyMethod(typeof(OtherMods), nameof(Cheats)));
 
             // Breathing Lateens.
-            Patch(harmony, "BetterLateens.LateenShroudShifter", "UpdateGlobalHover", nameof(Gaze));
-            Patch(harmony, "BetterLateens.LateenTackVang", "UpdateGlobalTackHover", nameof(Gaze));
+            Type lateens = AccessTools.TypeByName("BetterLateens.Plugin");
+            MethodInfo alt = lateens != null ? AccessTools.DeclaredMethod(lateens, "IsAltHeld", Type.EmptyTypes) : null;
+            if (alt != null && alt.IsStatic && alt.ReturnType == typeof(bool))
+            {
+                _altHeld = (Func<bool>)Delegate.CreateDelegate(typeof(Func<bool>), alt);
+                Patch(harmony, "BetterLateens.LateenShroudShifter", "UpdateGlobalHover", nameof(Gaze));
+                Patch(harmony, "BetterLateens.LateenTackVang", "UpdateGlobalTackHover", nameof(Gaze));
+            }
             if (_patched > 0) Plugin.Log.LogInfo("Other mods' small jobs that can wait: " + _patched + ".");
         }
 
@@ -275,7 +281,9 @@ namespace SailwindPerformance
         // The game's own debugging keys. Without a key there is nothing in it but a text nobody sees.
         private static bool Cheats() => !Plugin.RestDebugKeys.Value || Input.anyKeyDown || Application.isEditor;
 
-        // What it found last stays until the next search. A click is always searched for.
-        private static bool Gaze() => Turn(LookEvery) || !Plugin.FewerRopeSearches.Value || Input.GetMouseButton(1);
+        // What it found last stays until the next search. A click is always searched for, and so is everything while its key (Alt)
+        // is held: the mod then writes its text where the search last saw the rope, and the ship moves on every frame.
+        private static Func<bool> _altHeld;
+        private static bool Gaze() => Turn(LookEvery) || !Plugin.FewerRopeSearches.Value || Input.GetMouseButton(1) || _altHeld();
     }
 }

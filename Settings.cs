@@ -225,7 +225,7 @@ namespace SailwindPerformance
         {
             FewerRopeSearches = Setting(Mods, "Breathing Lateens: fewer rope searches", true,
                 "Turn off if a lateen's ropes do not react, or react late, when you look at them.\n" +
-                "The mod looks for ropes near where you look in every frame. This has it do so every fifth, and always when you click.", was: SmallJobs);
+                "The mod looks for ropes near where you look in every frame. This has it do so every fifth, and always while you hold Alt or click.", was: SmallJobs);
             RestCapeMercy = Setting(Mods, "Cape Mercy: rest while far away", true,
                 "Turn off if the lamps, sounds, people, snow or ice of Cape Mercy are wrong or missing as you arrive.\n" +
                 "The island sees to all of them in every frame, however far away you are. This has it do so less often while it is over 30 km away.", was: SmallJobs);
