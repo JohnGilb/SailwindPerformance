@@ -62,7 +62,6 @@ namespace SailwindPerformance
         public static ConfigEntry<bool> RestCargo;
         public static ConfigEntry<bool> RestHammocks;
         public static ConfigEntry<bool> OneHookCheck;
-        public static ConfigEntry<bool> RestTamarack;
         public static ConfigEntry<bool> ShowLoading;
         public static ConfigEntry<bool> LaterAutosaves;
         public static ConfigEntry<bool> UnpackedCopies;
@@ -243,9 +242,6 @@ namespace SailwindPerformance
             OneHookCheck = Setting(Mods, "Hooks Hang More: one check for all items", true,
                 "Turn off if you cannot turn an item you are holding or hanging up.\n" +
                 "The mod has every item look for the turning key in every frame. This looks once for all of them.", was: SmallJobs);
-            RestTamarack = Setting(Mods, "Tamarack Island: rest while far away", true,
-                "Turn off if the lights, harbour or people of Tamarack or the Dalkey Islands are wrong or missing as you arrive.\n" +
-                "The mod sees to them in every frame, however far away you are. This has it do so less often, most of it only while they are over 30 km away.", was: SmallJobs);
         }
 
         private void BindGameLoad()

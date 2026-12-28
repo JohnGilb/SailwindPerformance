@@ -5,10 +5,10 @@ namespace SailwindPerformance
     {
         private static readonly string[] TamarackIsland =
         {
-            "TamarackIsland.MartelloTowerPlugin+<>c::<DkDriftTex>b__621_0",
-            "TamarackIsland.MartelloTowerPlugin+<>c__DisplayClass198_0::<BuildDalkey>b__1",
-            "TamarackIsland.MartelloTowerPlugin+<>c__DisplayClass489_0::<DkReefHeads>b__0",
-            "TamarackIsland.MartelloTowerPlugin+<>c__DisplayClass835_0::<CampShapeGround>b__1",
+            "TamarackIsland.MartelloTowerPlugin+<>c::<DkDriftTex>b__622_0",
+            "TamarackIsland.MartelloTowerPlugin+<>c__DisplayClass199_0::<BuildDalkey>b__1",
+            "TamarackIsland.MartelloTowerPlugin+<>c__DisplayClass490_0::<DkReefHeads>b__0",
+            "TamarackIsland.MartelloTowerPlugin+<>c__DisplayClass836_0::<CampShapeGround>b__1",
             "TamarackIsland.MartelloTowerPlugin::BuildDalkey",
             "TamarackIsland.MartelloTowerPlugin::BuildDalkeyRest",
             "TamarackIsland.MartelloTowerPlugin::BuildDalkeyTerrain",
@@ -66,7 +66,7 @@ namespace SailwindPerformance
             "LampOilIsland.Lighthouse::Build",
             "LampOilIsland.Lighthouse::StoneMaterial",
             "LampOilIsland.Plugin::Update",
-            "LampOilIsland.TradeHouse+<>c__DisplayClass286_0::<Strip>b__0",
+            "LampOilIsland.TradeHouse+<>c__DisplayClass290_0::<Strip>b__0",
             "LampOilIsland.TradeHouse::Begin",
             "LampOilIsland.TradeHouse::BeginAt",
             "LampOilIsland.TradeHouse::BoathouseFittings",
