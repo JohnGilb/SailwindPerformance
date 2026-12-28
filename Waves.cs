@@ -40,7 +40,7 @@ namespace SailwindPerformance
         private sealed class Copy
         {
             internal Material Material;
-            internal int Version = -1, Count = -1, Slice = -1;
+            internal int Version = -1, First = -1, Count = -1, Slice = -1;
             internal uint Used;
             internal float Shallows = float.NaN, Weight = float.NaN;
             internal Texture Waves, Depth;
@@ -236,9 +236,11 @@ namespace SailwindPerformance
                 Phases[row][at] = 0f;
             }
             Material m = copy.Material;
-            if (copy.Version != s.Version || copy.Used != used || copy.Count != n)
+            // First too: when the camera climbs or sinks past a step of the ocean's scale, the band takes on other waves, often as many.
+            if (copy.Version != s.Version || copy.First != band.First || copy.Used != used || copy.Count != n)
             {
                 copy.Version = s.Version;
+                copy.First = band.First;
                 copy.Used = used;
                 copy.Count = n;
                 int k = 0;
