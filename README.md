@@ -15,6 +15,9 @@ Sailwind is mostly limited by the processor, so that is where the savings are:
 - **Far islands:** moves an island on the horizon only when the difference would show, not with every bob of the ship.
 - **Sunken land:** islands beyond the horizon are lowered into the sea; their ground, rocks and houses are switched off while they are deep down.
 - **Far places:** harbours, birds, flames, smoke and sounds kilometres away work a few times a second, or wait until you can see or hear them.
+- **Launching:** many mods pack their models and pictures tightly, and the game unpacks them at every launch. Unpacked copies are kept in `BepInEx/cache/SailwindPerformance` (up to a gigabyte with many mods), made in the menu after the first launch and used from the next one on. The folder can be deleted at any time.
+- **Loading a save:** the islands of Tamarack Island, Cape Mercy and Terra Incognita are built a little at a time in the first minute or so after you have control, instead of all at once before it. Islands near you or your ships are still built first. Expect some short stutters until they are done. Cape Mercy's sounds are loaded once you are within 20 km of it, or asleep.
+- **Background loading:** the top right corner of the screen says what is still loading, and when it is done.
 - **Other mods:** the lamps, sounds and people of far islands (Cape Mercy, Tamarack), the rope search of Breathing Lateens and a few other small jobs run less often.
 - **Food:** dries and spoils once a second, by as much as the time that went by, instead of a tiny bit every frame.
 - **Hammocks and cargo:** hammocks of Hanging Hammocks stop swinging while out of sight, and EconomyOverhaul's cargo keeps its wetness clocks every eighth frame.
@@ -29,13 +32,15 @@ Sailwind is mostly limited by the processor, so that is where the savings are:
 
 ## If something goes wrong
 
-Each change has its own setting, in the mod's config file or in game with a BepInEx configuration manager. They take effect at once, so you can turn one off and see whether the problem goes. The headings tell you where to look:
+Each change has its own setting, in the mod's config file or in game with a BepInEx configuration manager. They take effect at once unless the description says otherwise, so you can turn one off and see whether the problem goes. The headings tell you where to look:
 
 - **Safe to leave on:** very unlikely to be the cause.
 - **If something looks wrong:** people, shadows, ropes, islands, flames, sky and sea.
 - **If something acts wrong:** ships, items, shops, harbours, winches, doors, sails and food. If another mod cannot find your ship, try *Ships apart from the world*.
 - **Other mods:** changes to the work of Breathing Lateens, Cape Mercy, EconomyOverhaul, Hanging Hammock, Hooks Hang More and Tamarack Island. Each names its mod.
 - **Processor and memory:** which cores the game uses, and when memory is cleaned up.
+- **Game Load:** what launching and loading a save do faster in general, and the notice about it.
+- **Mod Load:** the same for single mods: Cape Mercy, Tamarack Island and Terra Incognita, and every mod with unpacked copies of its files. Each names its mod.
 
 The likeliest causes come first under each heading, and each description starts with what you would notice. Settings from an older version are carried over.
 

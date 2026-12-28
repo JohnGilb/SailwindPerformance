@@ -54,6 +54,7 @@ namespace SailwindPerformance
 
         private static bool BeforeHeight(IslandHorizon __instance, float y)
         {
+            if (IslandBuilds.Holds(__instance)) return false;
             if (!Plugin.SteadyIslands.Value) return true;
             float distance = __instance.currentDistance;
             if (distance < Mathf.Max(Near, _emerged(__instance) * 2.3f)) return true;

@@ -35,6 +35,14 @@
       <HintPath>D:\Program Files (x86)\Steam\steamapps\common\Sailwind\BepInEx\core\0Harmony.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="Mono.Cecil">
+      <HintPath>D:\Program Files (x86)\Steam\steamapps\common\Sailwind\BepInEx\core\Mono.Cecil.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="MonoMod.Utils">
+      <HintPath>D:\Program Files (x86)\Steam\steamapps\common\Sailwind\BepInEx\core\MonoMod.Utils.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="BepInEx">
       <HintPath>D:\Program Files (x86)\Steam\steamapps\common\Sailwind\BepInEx\core\BepInEx.dll</HintPath>
       <Private>false</Private>
@@ -73,6 +81,14 @@
       <HintPath>D:\Program Files (x86)\Steam\steamapps\common\Sailwind\Sailwind_Data\Managed\UnityEngine.AudioModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <Reference Include="UnityEngine.IMGUIModule">
+      <HintPath>D:\Program Files (x86)\Steam\steamapps\common\Sailwind\Sailwind_Data\Managed\UnityEngine.IMGUIModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TextRenderingModule">
+      <HintPath>D:\Program Files (x86)\Steam\steamapps\common\Sailwind\Sailwind_Data\Managed\UnityEngine.TextRenderingModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
     <Reference Include="UnityEngine.AnimationModule">
       <HintPath>D:\Program Files (x86)\Steam\steamapps\common\Sailwind\Sailwind_Data\Managed\UnityEngine.AnimationModule.dll</HintPath>
       <Private>False</Private>
@@ -80,6 +96,10 @@
     <Reference Include="UnityEngine.ClothModule">
       <HintPath>D:\Program Files (x86)\Steam\steamapps\common\Sailwind\Sailwind_Data\Managed\UnityEngine.ClothModule.dll</HintPath>
       <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEngine.AssetBundleModule">
+      <HintPath>D:\Program Files (x86)\Steam\steamapps\common\Sailwind\Sailwind_Data\Managed\UnityEngine.AssetBundleModule.dll</HintPath>
+      <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.CoreModule">
       <HintPath>D:\Program Files (x86)\Steam\steamapps\common\Sailwind\Sailwind_Data\Managed\UnityEngine.CoreModule.dll</HintPath>
@@ -103,6 +123,10 @@
     <Compile Include="Shops.cs" />
     <Compile Include="Crates.cs" />
     <Compile Include="FarIslands.cs" />
+    <Compile Include="Resumable.cs" />
+    <Compile Include="ILBody.cs" />
+    <Compile Include="IslandBuilds.cs" />
+    <Compile Include="IslandBuildList.cs" />
     <Compile Include="SeaFloor.cs" />
     <Compile Include="SunkenLand.cs" />
     <Compile Include="OtherMods.cs" />
@@ -115,8 +139,11 @@
     <Compile Include="Skies.cs" />
     <Compile Include="FarEffects.cs" />
     <Compile Include="Hammocks.cs" />
+    <Compile Include="Bundles.cs" />
+    <Compile Include="CapeArrivals.cs" />
     <Compile Include="Cargo.cs" />
     <Compile Include="OceanTiming.cs" />
+    <Compile Include="Notice.cs" />
     <Compile Include="OceanPatches.cs" />
     <Compile Include="Waves.cs" />
   </ItemGroup>

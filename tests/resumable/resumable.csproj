@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- run.sh: the converter of Resumable.cs against awkward methods, without the game. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Optimize>true</Optimize>
+    <Core>D:\Program Files (x86)\Steam\steamapps\common\Sailwind\BepInEx\core</Core>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\Resumable.cs" />
+    <Compile Include="..\..\ILBody.cs" />
+    <Reference Include="0Harmony"><HintPath>$(Core)\0Harmony.dll</HintPath></Reference>
+    <Reference Include="MonoMod.Utils"><HintPath>$(Core)\MonoMod.Utils.dll</HintPath></Reference>
+    <Reference Include="MonoMod.RuntimeDetour"><HintPath>$(Core)\MonoMod.RuntimeDetour.dll</HintPath></Reference>
+    <Reference Include="Mono.Cecil"><HintPath>$(Core)\Mono.Cecil.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>

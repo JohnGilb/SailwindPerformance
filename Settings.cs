@@ -18,6 +18,8 @@ namespace SailwindPerformance
         private const string Acts = "3. If something acts wrong";
         private const string Mods = "4. Other mods";
         private const string Computer = "5. Processor and memory";
+        internal const string GameLoad = "6. Game Load";
+        internal const string ModLoad = "7. Mod Load";
 
         /// <summary>One setting for several mods, until each got its own.</summary>
         private const string SmallJobs = "Small jobs of other mods less often";
@@ -61,6 +63,19 @@ namespace SailwindPerformance
         public static ConfigEntry<bool> RestHammocks;
         public static ConfigEntry<bool> OneHookCheck;
         public static ConfigEntry<bool> RestTamarack;
+        public static ConfigEntry<bool> ShowLoading;
+        public static ConfigEntry<bool> LaterAutosaves;
+        public static ConfigEntry<bool> UnpackedCopies;
+        internal const string UnpackedName = "Unpacked copies of mod files";
+        public static ConfigEntry<bool> SpreadCape;
+        public static ConfigEntry<bool> LateCapeSounds;
+        public static ConfigEntry<bool> CapePeopleInTurn;
+        public static ConfigEntry<bool> SpreadTamarack;
+        public static ConfigEntry<bool> SpreadTerra;
+        public static ConfigEntry<bool> EarlyTerraModels;
+        /// <summary>One for each mod whose files are slow to open, by the mod's name. They are found as the mods load.</summary>
+        internal static readonly Dictionary<string, ConfigEntry<bool>> UnpackedFor = new Dictionary<string, ConfigEntry<bool>>();
+        public static ConfigEntry<float> SpreadShare;
 
         public static ConfigEntry<CoreMode> Cores;
         public static ConfigEntry<string> CustomCores;
@@ -93,6 +108,8 @@ namespace SailwindPerformance
                 BindActs();
                 BindMods();
                 BindComputer();
+                BindGameLoad();
+                BindModLoad();
                 // Only now: several settings may take over the same one.
                 foreach (ConfigDefinition from in _carried) _unclaimed.Remove(from);
             }
@@ -225,6 +242,54 @@ namespace SailwindPerformance
             RestTamarack = Setting(Mods, "Tamarack Island: rest while far away", true,
                 "Turn off if the lights, harbour or people of Tamarack or the Dalkey Islands are wrong or missing as you arrive.\n" +
                 "The mod sees to them in every frame, however far away you are. This has it do so less often, most of it only while they are over 30 km away.", was: SmallJobs);
+        }
+
+        private void BindGameLoad()
+        {
+            UnpackedCopies = Setting(GameLoad, UnpackedName, true,
+                "Turn off to save disk space, or if models or pictures of several mods are missing. Takes effect at the next launch.\n" +
+                "Mods pack their models and pictures tightly, and the game unpacks them at every launch. This keeps unpacked copies in BepInEx/cache/SailwindPerformance, " +
+                "up to a gigabyte with many mods. They are made in the menu and used from the next launch on. Each mod has a switch of its own under Mod Load.");
+            ShowLoading = Setting(GameLoad, "Say what loads in the background", true,
+                "In the top right corner of the screen, while this mod has something finish loading as you play, and for five seconds after it is done.");
+            LaterAutosaves = Setting(GameLoad, "Autosave once loading is done", true,
+                "Turn off if you want an autosave during the first minute.\n" +
+                "Saving has every island that is still being built finished at once, which stops the game for up to 13 seconds. This has autosaves wait until they are done. Your own saves never wait.");
+            SpreadShare = Setting(GameLoad, "Background loading: time per frame", 5f,
+                "Lower it if the game stutters in the first minute after loading; raise it to have the islands finished sooner.\n" +
+                "How many milliseconds of each frame the building of islands may take.", new AcceptableValueRange<float>(1f, 30f));
+        }
+
+        private void BindModLoad()
+        {
+            SpreadCape = Setting(ModLoad, "Cape Mercy: build the island while you play", true,
+                "Turn off if Cape Mercy or something on it is missing or wrong after you load a game.\n" + Spreading);
+            LateCapeSounds = Setting(ModLoad, "Cape Mercy: load sounds as you come near", true,
+                "Turn off if the wind, ice or whales of Cape Mercy are silent when you arrive.\n" +
+                "The mod opens close to a hundred sound files right after its island is there, wherever you are. This has them wait until you are within 20 km, or asleep.");
+            CapePeopleInTurn = Setting(ModLoad, "Cape Mercy: dress its people one at a time", true,
+                "Turn off if people are missing on Cape Mercy.\n" +
+                "The mod puts all of them together in a single frame. This does one every third of a second while you are far away.");
+            SpreadTamarack = Setting(ModLoad, "Tamarack Island: build the islands while you play", true,
+                "Turn off if Tamarack or the Dalkey Islands are missing or wrong after you load a game.\n" + Spreading);
+            SpreadTerra = Setting(ModLoad, "Terra Incognita: build the islands while you play", true,
+                "Turn off if islands of Terra Incognita are missing or wrong after you load a game. Only used together with Scrambled Seas.\n" + Spreading);
+            EarlyTerraModels = Setting(ModLoad, "Terra Incognita: read its models in the menu", true,
+                "Turn off if islands of Terra Incognita have no models. Takes effect at the next launch. Only used together with Scrambled Seas.\n" +
+                "The mod reads them after you load a game, which takes a second. This reads them in the menu.");
+        }
+
+        private const string Spreading = "The mod builds everything before you can play. This does it a little at a time during your first minute. What is near you or your ships is still built first.";
+
+        internal static string UnpackedKey(string mod) => mod + ": unpacked files";
+
+        /// <summary>A mod turned out to have files that are slow to open.</summary>
+        internal static void BindUnpacked(string mod)
+        {
+            if (Instance == null || UnpackedFor.ContainsKey(mod)) return;
+            UnpackedFor[mod] = Instance.Setting(ModLoad, UnpackedKey(mod), true,
+                "Turn off if models or pictures of this mod are missing. Takes effect at the next launch; its copies are deleted then.\n" +
+                "Uses unpacked copies of this mod's files (see Game Load), so the game need not unpack them at every launch.");
         }
 
         private void BindComputer()

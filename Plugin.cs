@@ -92,6 +92,8 @@ namespace SailwindPerformance
                 Install("far scripts", () => FarScripts.Install(_harmony));
                 Install("cargo", () => Cargo.Install(_harmony));
                 Install("free ships", () => FreeShips.Install(_harmony));
+                Install("island builds", () => IslandBuilds.Install(_harmony));
+                Install("Cape Mercy arrivals", () => CapeArrivals.Install(_harmony));
                 Install("Cape Mercy", () => FarIslands.InstallCapeMercy(_harmony));
             }
             foreach (Action part in Parts) Run(part);
@@ -118,6 +120,8 @@ namespace SailwindPerformance
             Crates.Update,
             Ropes.Update,
             ShipShadows.Update,
+            IslandBuilds.Update,
+            Notice.Update,
         };
         private static int _failures;
 
@@ -161,6 +165,8 @@ namespace SailwindPerformance
             if (_stopped) return report;
             _stopped = true;
             Undo(report, "free ships", FreeShips.Clear);
+            Undo(report, "island builds", IslandBuilds.Clear);
+            Undo(report, "notice", Notice.Clear);
             Undo(report, "patches", () => _harmony?.UnpatchSelf());
             Undo(report, "camera", MainCamera.Clear);
             Undo(report, "memory", Memory.Clear);
