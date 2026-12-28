@@ -118,9 +118,12 @@ namespace SailwindPerformance
             for (int i = 0; i < SceneManager.sceneCount; i++)
             {
                 Scene scene = SceneManager.GetSceneAt(i);
-                if (!scene.isLoaded || world && scene == world.gameObject.scene || scene == SceneManager.GetActiveScene()) continue;
+                if (!scene.isLoaded) continue;
                 scene.GetRootGameObjects(Roots);
-                foreach (GameObject root in Roots) Walk.Push(root.transform);
+                bool ocean = world && scene == world.gameObject.scene || scene == SceneManager.GetActiveScene();
+                // The ropes of Hanging Hammocks, each with a hook and two knots, lie loose beside the world.
+                foreach (GameObject root in Roots)
+                    if (!ocean || root.name.StartsWith("HammockRope", System.StringComparison.Ordinal)) Walk.Push(root.transform);
             }
             if (world) Walk.Push(world);
             foreach (Transform ship in FreeShips.Ships)
@@ -165,13 +168,20 @@ namespace SailwindPerformance
             float size = Largest3(renderer.bounds.size);
             if (size < 0.001f || size > Largest) return;
 
-            var group = t.gameObject.AddComponent<LODGroup>();
-            if (!group) return;
+            Make(renderer);
+        }
+
+        /// <summary>Gives a part a group of its own; for one that has none.</summary>
+        internal static LODGroup Make(Renderer renderer)
+        {
+            var group = renderer.gameObject.AddComponent<LODGroup>();
+            if (!group) return null;
             group.SetLODs(new[] { new LOD(_height, new[] { renderer }) });
             group.RecalculateBounds();
             Done.Add(renderer.GetInstanceID());
             Known.Add(group.GetInstanceID());
             Groups.Add(new Group { Lod = group, Renderer = renderer, Height = _height });
+            return group;
         }
 
         // One group at a time: gone with its island, set for another resolution, its mesh has grown, or it is so near that
@@ -192,8 +202,9 @@ namespace SailwindPerformance
                 g.Lod.RecalculateBounds();
             float gone = known * reach;
             float away = (bounds.center - eye).magnitude;
+            // One that is hidden behind something is shown again by Hidden.
             bool wanted = away > gone * (g.Lod.enabled ? 0.5f : 0.75f);
-            if (wanted != g.Lod.enabled)
+            if (wanted != g.Lod.enabled && !Hidden.Holds(g.Lod))
                 g.Lod.enabled = wanted;
             if (g.Height != _height)
             {

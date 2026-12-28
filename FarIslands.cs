@@ -91,7 +91,16 @@ namespace SailwindPerformance
             float finest = PixelSize(camera);
             for (int i = 0; i < count; i++)
                 if (!_cameras[i].orthographic && (_cameras[i].cullingMask & 1) != 0) finest = Mathf.Min(finest, PixelSize(_cameras[i]));
+            _zoom = finest / PixelSize(camera);
             return _perMetre = Tolerance * finest;
         }
+
+        /// <summary>1, or less while there is a sharper view than the player's own.</summary>
+        internal static float Zoom()
+        {
+            PerMetre();
+            return _zoom;
+        }
+        private static float _zoom = 1f;
     }
 }

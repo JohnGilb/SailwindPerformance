@@ -141,6 +141,10 @@ namespace SailwindPerformance
             "GameObject.SetActive", "File.ReadAllBytes",
         };
 
+        // Of those, the ones that put something solid at the origin of the world, for the next lines to move to its place. No stop in
+        // between: a whole island stood in the way of a ship there, for a frame.
+        internal static readonly HashSet<string> Unplaced = new HashSet<string> { "Object.Instantiate", "Terrain.CreateTerrainGameObject" };
+
         /// <summary>For finding what cannot be interrupted: told of every 20 ms and more without a loop's head.</summary>
         internal static Action<double> Slow;
 
@@ -410,8 +414,15 @@ namespace SailwindPerformance
                 if (all.Where((t, k) => t.IsByRef && again[k] == null).Any()) continue;
                 points.Add(new Point { At = i, Call = called, Copy = copy, Invoke = invoke, Args = args, Under = under, Again = again, Tries = trysAt[i] });
             }
-            // Before the statement a heavy call is in, and after it.
+            // Before the statement a heavy call is in, and after it (which may also be before the next).
             var looked = new HashSet<int>(points.Where(p => p.Call == null).Select(p => p.At));
+            for (int i = 0; i < n; i++)
+            {
+                if (stacks[i] == null || !(code[i].operand is MethodBase h) || !Unplaced.Contains(h.DeclaringType.Name + "." + h.Name)) continue;
+                int to = i + 1;
+                while (to < n && stacks[to] != null && stacks[to].Count > 0) to++;
+                looked.Add(to);
+            }
             for (int i = 0; i < n; i++)
             {
                 if (handled[i] || stacks[i] == null || !(code[i].operand is MethodBase h) || !Heavy.Contains(h.DeclaringType.Name + "." + h.Name)) continue;

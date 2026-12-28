@@ -7,10 +7,12 @@ Sailwind is mostly limited by the processor, so that is where the savings are:
 - **Processor cores:** on processors whose cores are split into groups (most Ryzen 9, for example), keeps the game on one group.
 - **Unused cameras:** skips the item outline and hull painting cameras when they have nothing to show.
 - **Distant details:** skips parts of far-off islands that are smaller than a couple of pixels.
+- **Hidden things:** what is wholly behind a house, a hill or a deck is not got ready for drawing, unless its shadow can be seen. The game itself skips only what is outside your view. It helps most in busy harbours.
 - **People:** draws each person as one mesh instead of 13 to 17, and switches the unused pieces off.
 - **Lantern shadows:** everything lying still on your ship casts its shadow through a few combined meshes instead of piece by piece, crates and barrels with a simple box or barrel shape. Optionally, ropes cast none at night (off by default).
+- **Far lanterns:** optionally, the light of lanterns on ships over 80 m away is worked out in a simpler way (off by default, since it shows: it reaches sails and quays through the decks).
 - **Ropes:** works out a rope's shape only when one of its ends has moved, and less often for ropes out of sight.
-- **Items, shops and crates:** lets things that are lying still, on land or aboard, stop checking every frame whether they have moved. At sea, those out of reach cannot be touched until you come near.
+- **Items, shops and crates:** lets things that are lying still, on land or aboard, and the goods of shops shut for the night, stop checking every frame whether they have moved. At sea, those out of reach cannot be touched until you come near.
 - **Winches, doors, bollards, ladders:** stop asking every frame whether somebody looks at them, until somebody does.
 - **Far islands:** moves an island on the horizon only when the difference would show, not with every bob of the ship.
 - **Sunken land:** islands beyond the horizon are lowered into the sea; their ground, rocks and houses are switched off while they are deep down.

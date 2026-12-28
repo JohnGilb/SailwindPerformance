@@ -51,6 +51,8 @@ namespace SailwindPerformance
         private static readonly Dictionary<ItemRigidbody, Thing> ByMover = new Dictionary<ItemRigidbody, Thing>();
         private static readonly Dictionary<Type, bool> Plain = new Dictionary<Type, bool>();
         private static readonly AccessTools.FieldRef<ItemRigidbody, float> DistanceTimer = AccessTools.FieldRefAccess<ItemRigidbody, float>("distanceCheckTimer");
+        private static readonly AccessTools.FieldRef<ItemRigidbody, float> MovingTimer = AccessTools.FieldRefAccess<ItemRigidbody, float>("dynamicColTimer");
+        private static readonly AccessTools.FieldRef<ItemRigidbody, MeshCollider> MeshOf = AccessTools.FieldRefAccess<ItemRigidbody, MeshCollider>("meshCol");
         private static readonly AccessTools.FieldRef<GoPointerButton, bool> LookedAt = AccessTools.FieldRefAccess<GoPointerButton, bool>("isLookedAt");
         private static readonly AccessTools.FieldRef<GoPointerButton, bool> Lit = AccessTools.FieldRefAccess<GoPointerButton, bool>("overrideEnableOutline");
         private static readonly AccessTools.FieldRef<GoPointerButton, float> Flash = AccessTools.FieldRefAccess<GoPointerButton, float>("flashOutlineTimer");
@@ -199,7 +201,7 @@ namespace SailwindPerformance
                 if (!still || crated != t.Crated || away < WakeNear * WakeNear && !Aboard(t)) Wake(t);
                 else if (t.Deep && away < WakeNear * WakeNear) Reach(t);
                 else if (!t.Deep && !crated && away > Near * Near && !IsLit(t)) Leave(t, distant);
-                else if (t.Deep && !t.ItemOff && distant) Leave(t, true);
+                else if (t.Deep && !t.ItemOff && (distant || IsPlain(t.Item.GetType()))) Leave(t, distant);
                 else if (t.Deep && t.ItemOff && !distant && !IsPlain(t.Item.GetType()))
                 {
                     t.ItemOff = false;
@@ -262,15 +264,22 @@ namespace SailwindPerformance
                 t.Attached = t.Mover.attached;
                 return false;
             }
-            if (t.Item.held || t.Mover.inStove || t.Mover.disableCol || t.Mover.GetCurrentBox() || t.Mover.GetCurrentInventorySlot() || !t.Item.gameObject.activeInHierarchy)
+            if (t.Item.held || t.Mover.inStove || t.Mover.disableCol || t.Mover.GetCurrentBox() || t.Mover.GetCurrentInventorySlot())
                 return false;
+            // The goods of a shop that is shut for the night are put away, but their bodies stay out and work on.
+            if (t.Item.sold && !t.Item.gameObject.activeInHierarchy) return false;
             if (IsRemoved(t)) return false;
             if (!t.Item.sold)
                 // On its shelf, and its body with it.
                 return t.Body && t.Body.isKinematic && (distant || (item.position - mover.position).sqrMagnitude < 1e-4f);
             // Aboard a boat. Ashore the game may be about to remove it.
-            return t.Item.currentActualBoat && t.Item.currentWalkCol && t.Body && (t.Item.nailed || t.Mover.attached || t.Body.IsSleeping());
+            return t.Item.currentActualBoat && t.Item.currentWalkCol && t.Body && (t.Item.nailed || t.Mover.attached || t.Body.IsSleeping() && !IsHeldFrozen(t));
         }
+
+        // A frozen body says it sleeps. What froze it (Tamarack Island does so after a load, until its ground is there) lets go
+        // through the mover, so a thing resting by then would hang in the air once what it stands on is taken away. Those with
+        // a mesh the game itself freezes for good, once they have settled.
+        private static bool IsHeldFrozen(Thing t) => t.Body.isKinematic && !(MeshOf(t.Mover) && MovingTimer(t.Mover) <= 0f);
 
         // Or about to be: its own script does it.
         private static bool IsRemoved(Thing t)
@@ -321,6 +330,8 @@ namespace SailwindPerformance
         private static void Quieten(Thing t, bool any = false)
         {
             if (t.ItemOff || !t.Item.enabled || !any && !IsPlain(t.Item.GetType())) return;
+            // One put away has yet to come to life, maybe for the first time.
+            if (!t.Item.gameObject.activeInHierarchy) return;
             t.ItemOff = true;
             t.Item.enabled = false;
         }

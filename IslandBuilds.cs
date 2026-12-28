@@ -36,6 +36,7 @@ namespace SailwindPerformance
             public Func<Vector3> Site;       // in the world's own coordinates
             public bool Looked, Hurry, Under;
             public float Began;
+            public float SeenUntil;          // what is in Seen is taken for all there is
             public int Steps;
             public double Longest, Holding;
             public readonly List<Transform> Roots = new List<Transform>();
@@ -163,7 +164,7 @@ namespace SailwindPerformance
             if (Plugin.LaterAutosaves.Value && GameState.playing && _autosave != null && SaveLoadManager.instance && All.Any(b => b.Job != null && !b.Job.Finished))
                 _autosave.SetValue(SaveLoadManager.instance, Mathf.Max((float)_autosave.GetValue(SaveLoadManager.instance), 5f));
             if (GameState.playing) return;
-            foreach (Builder b in All) { b.Looked = b.Hurry = false; b.Roots.Clear(); }
+            foreach (Builder b in All) { b.Looked = b.Hurry = false; b.Roots.Clear(); b.Seen.Clear(); b.SeenUntil = 0f; }
         }
 
         internal static void Clear()
@@ -217,12 +218,20 @@ namespace SailwindPerformance
         {
             Transform world = Refs.shiftingWorld;
             int before = world ? world.childCount : 0;
-            if (!b.Job.Begun) Hold(b, false);       // what earlier builds made is awake already
+            // What earlier builds made is awake already. Once an island is there the mod's work comes to nothing frame after frame,
+            // and going through a whole town for that each time takes a millisecond.
+            if (!b.Job.Begun && Time.unscaledTime >= b.SeenUntil)
+            {
+                b.Seen.Clear();
+                Hold(b, false);
+                b.SeenUntil = Time.unscaledTime + 5f;
+            }
             long from = System.Diagnostics.Stopwatch.GetTimestamp();
             b.Job.Step(ms);
             for (int i = before; world && i < world.childCount; i++) b.Roots.Add(world.GetChild(i));
             if (b.Job.Finished) Release(b); else Hold(b, true);
             double took = (System.Diagnostics.Stopwatch.GetTimestamp() - from) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            if (!b.Job.Finished || b.Job.Error != null || took > 0.5 || world && world.childCount != before) b.SeenUntil = 0f;
             Share();
             _used += took;
             b.Steps++;
@@ -253,7 +262,7 @@ namespace SailwindPerformance
         {
             var gone = new HashSet<object>(b.Job.Left);
             foreach (MonoBehaviour s in b.Held) if (s && !gone.Contains(s) && !gone.Contains(s.gameObject)) s.enabled = true;
-            b.Held.Clear(); b.Seen.Clear(); b.Roots.RemoveAll(r => !r);
+            b.Held.Clear(); b.Roots.RemoveAll(r => !r);
             foreach (object thing in gone) if (thing as UnityEngine.Object) UnityEngine.Object.Destroy((UnityEngine.Object)thing);
         }
 

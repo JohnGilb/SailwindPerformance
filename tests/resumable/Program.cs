@@ -68,6 +68,11 @@ namespace Tests
         public static string Case_Recursion() => Tree(5).ToString();
         static int Tree(int d) { int s = 1; for (int i = 0; i < 2 && d > 0; i++) s += Tree(d - 1); return s; }
         public static string Case_Throws() { for (int i = 0; i < 5; i++) if (Inner(i, "a") > 5) throw new ApplicationException("at " + i); return "no"; }
+        // Stand-ins for a thing the engine makes at the origin, and what moves it to its place.
+        public static bool Loose;
+        public static int Make(int n) { Loose = true; return n; }
+        public static int Place(int n) { Loose = false; return n; }
+        public static string Case_Unplaced() { int s = 0; for (int i = 0; i < 6; i++) { int made = Make(i); s += Place(made); int two = Make(i); int at = Place(two); s += at; } return s.ToString(); }
         public static string Case_Instance() { var o = new Thing { Start = 4 }; return o.Sum(6) + " " + o.Sum(3); }
         class Thing { public int Start; int _seen; public string Sum(int n) { int s = Start; for (int i = 0; i < n; i++) { s += i; _seen++; } return s + "/" + _seen + Name(s % 5); } }
     }
@@ -82,7 +87,8 @@ namespace Tests
             var whole = cases.Select(m => Try(() => m.Invoke(null, null))).ToList();
             var hot = new[] { "Measure", "Go", "Inner", "Name", "Land", "Count", "Tree", "Sum" }.Select(x => (x == "Sum" ? "Thing." : x == "Go" ? "Box." : "Cases.") + x).Concat(cases.Select(c => "Cases." + c.Name)).ToList();
             // (Stand-ins for the engine's heavy calls, so that there are points outside loops too.)
-            foreach (string h in new[] { "StringBuilder.Append", "List`1.Add", "String.Concat" }) SailwindPerformance.Resumable.Heavy.Add(h);
+            foreach (string h in new[] { "StringBuilder.Append", "List`1.Add", "String.Concat", "Cases.Make", "Cases.Place" }) SailwindPerformance.Resumable.Heavy.Add(h);
+            SailwindPerformance.Resumable.Unplaced.Add("Cases.Make");
             var plan = SailwindPerformance.Resumable.Plan(Search.Way(cases.Cast<MethodBase>().ToList(), hot, m => false)); plan.Make(); int bad = 0;
             Console.WriteLine("rewritten " + plan.Methods.Count + "; not: " + string.Join("; ", plan.Refused));
             for (int i = 0; i < cases.Count; i++)
@@ -90,10 +96,10 @@ namespace Tests
                 string direct = Try(() => cases[i].Invoke(null, null));
                 Cases.Log.Length = 0;
                 var job = new SailwindPerformance.Resumable.Job(SailwindPerformance.Resumable.Call(cases[i], null));
-                int steps = 0; while (!job.Finished && steps < 200000) { job.Step(0); steps++; }
+                int steps = 0, loose = 0; while (!job.Finished && steps < 200000) { job.Step(0); steps++; if (Cases.Loose) loose++; }
                 string sliced = job.Error != null ? job.Error.GetType().Name + " " + job.Error.Message : (string)job.Result;
-                bool ok = direct == whole[i] && sliced == whole[i]; if (!ok) bad++;
-                Console.WriteLine((ok ? "ok   " : "BAD  ") + cases[i].Name + " in " + steps + " steps" + (ok ? "" : "\n  was    " + whole[i] + "\n  direct " + direct + "\n  sliced " + sliced));
+                bool ok = direct == whole[i] && sliced == whole[i] && loose == 0; if (!ok) bad++;
+                Console.WriteLine((ok ? "ok   " : "BAD  ") + cases[i].Name + " in " + steps + " steps" + (ok ? "" : "\n  was    " + whole[i] + "\n  direct " + direct + "\n  sliced " + sliced + "\n  stopped " + loose + " times with a thing not in its place"));
             }
             // All at once, a step each in turn, as several mods build in the same frames; and every turn another short one begins and ends.
             {

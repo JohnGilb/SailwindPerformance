@@ -76,6 +76,21 @@ namespace SailwindPerformance
             if (state.ByUs == !byUnity || !state.Skin) return;
             state.ByUs = !byUnity;
             state.Skin.updateWhenOffscreen = byUnity;
+            if (state.Skin.transform.childCount > 0) Strands(state, byUnity);
+        }
+
+        // Swan draws the strands of some ropes over them, on the same bones.
+        private static readonly List<SkinnedMeshRenderer> Over = new List<SkinnedMeshRenderer>();
+        private static void Strands(State state, bool byUnity)
+        {
+            state.Skin.GetComponentsInChildren(true, Over);
+            foreach (SkinnedMeshRenderer over in Over)
+            {
+                if (over == state.Skin || over.rootBone != state.Skin.rootBone) continue;
+                if (!byUnity) over.localBounds = state.Skin.localBounds;
+                over.updateWhenOffscreen = byUnity;
+            }
+            Over.Clear();
         }
 
         // Half the thickness of the thickest rope, with room to spare.
@@ -101,6 +116,7 @@ namespace SailwindPerformance
             bounds.Expand(2f * Thick / least);
             state.Skin.localBounds = bounds;
             Measured(state, false);
+            if (state.Skin.transform.childCount > 0) Strands(state, false);
         }
 
         // Ropes too far off to be drawn look at how far that is every 5 to 8 seconds; until then they need not run at all.
@@ -171,12 +187,14 @@ namespace SailwindPerformance
             state.Skin.shadowCastingMode = on ? ShadowCastingMode.On : ShadowCastingMode.Off;
         }
 
-        // Another mod that changes one of the steps in between would be left out, so then the game's own way stays.
+        // Another mod that changes one of the steps in between would be left out, so then the game's own way stays. Not so for
+        // CheckDistance: whenever that is due the game has the rope for that frame, and what was added to it with it (Swan's
+        // rope pattern).
         private static bool PatchedByOthers()
         {
             if (_othersChecked) return _others;
             _othersChecked = true;
-            foreach (string step in new[] { "CheckDistance", "UpdateAttachments", "ApplyLimits", "UpdateTension", "GetSagRates", "DisplayRope" })
+            foreach (string step in new[] { "UpdateAttachments", "ApplyLimits", "UpdateTension", "GetSagRates", "DisplayRope" })
                 _others |= Harmony.GetPatchInfo(AccessTools.Method(typeof(RopeEffect), step)) != null;
             _others |= Harmony.GetPatchInfo(AccessTools.Method(typeof(ClothRope), "UpdateRope")) != null;
             _others |= Harmony.GetPatchInfo(AccessTools.Method(typeof(BezierCurve), "GetBezierCurve")) != null;

@@ -43,6 +43,8 @@ namespace SailwindPerformance
         public static ConfigEntry<bool> SkipSunkenLand;
         public static ConfigEntry<bool> SteadyIslands;
         public static ConfigEntry<float> SkipUnderPixels;
+        public static ConfigEntry<bool> SimpleFarLamps;
+        public static ConfigEntry<bool> SkipHidden;
         public static ConfigEntry<bool> HoldFarEffects;
         public static ConfigEntry<bool> CheaperSkies;
         public static ConfigEntry<bool> NearSeaFloor;
@@ -162,6 +164,11 @@ namespace SailwindPerformance
             CheaperRopes = Setting(Looks, "Cheaper ropes", true,
                 "Turn off if ropes hang oddly, lag behind the sails or miss their ends.\n" +
                 "Works out the shape of a cloth rope in one go, and only when one of its ends has moved. Those out of sight are looked at a few times a second.");
+            SimpleFarLamps = Setting(Looks, "Simple light from far lanterns", false,
+                "Turn off if ships across the harbour glow too much at night.\n" +
+                "Each lantern has everything in its reach drawn once more, which on a laden ship is hundreds of things. This works out the light of " +
+                "lanterns over 80 m away in a simpler way, together with the rest. It shows: their light also reaches sails and quays through the decks, " +
+                "and small lamps no longer light the hull. A gain where such ships lie in view at night. Looking through a spyglass brings the full light back.");
             SkipSunkenLand = Setting(Looks, "Skip sunken land", true,
                 "Turn off if an island, or part of one, is missing or appears suddenly.\n" +
                 "The game lowers far islands deep into the sea, out of sight, but their ground, rocks and houses are still got ready for drawing every frame. " +
@@ -175,6 +182,11 @@ namespace SailwindPerformance
                 "Distant islands are drawn down to the last crate and finger, most of them smaller than a pixel. Those smaller than this " +
                 "many pixels on screen are skipped. Looking through a spyglass brings them back. 0 = draw everything.",
                 new AcceptableValueRange<float>(0f, 10f));
+            SkipHidden = Setting(Looks, "Skip what is hidden", true,
+                "Turn off if things or shadows appear late as you come round a corner, or are missing.\n" +
+                "Everything in the direction you look is got ready for drawing, also what is behind a house or below a deck. This finds out several " +
+                "times a second what is wholly hidden and skips it, unless its shadow can be seen. It helps most in busy harbours. It rests while you " +
+                "look through a spyglass.");
             HoldFarEffects = Setting(Looks, "Hold flames and smoke far off", true,
                 "Turn off if flames, smoke, spray or gulls stand still or are missing, or a sound does not come back.\n" +
                 "The flame of every lamp on every island flickers all the time, however far away. This holds flames, smoke and spray that " +

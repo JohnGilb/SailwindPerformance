@@ -45,6 +45,7 @@ namespace SailwindPerformance
             Install("outline pass", () => OutlinePass.Install(_harmony));
             Install("ropes", () => Ropes.Install(_harmony));
             Install("ship shadows", () => ShipShadows.Install(_harmony));
+            Install("lamps", () => Lamps.Install(_harmony));
             Install("resting items", () => RestingItems.Install(_harmony));
             Install("fittings", () => Fittings.Install(_harmony));
             Install("sail shadows", () => SailShadows.Install(_harmony));
@@ -109,6 +110,7 @@ namespace SailwindPerformance
             MainCamera.Update,
             Memory.Update,
             TinyThings.Update,
+            Hidden.Update,
             SunkenLand.Update,
             Food.Update,
             Cargo.Update,
@@ -121,6 +123,7 @@ namespace SailwindPerformance
             Shops.Update,
             Crates.Update,
             Ropes.Update,
+            Lamps.Update,
             ShipShadows.Update,
             IslandBuilds.Update,
             Notice.Update,
@@ -181,6 +184,7 @@ namespace SailwindPerformance
             Undo(report, "camera", MainCamera.Clear);
             Undo(report, "memory", Memory.Clear);
             Undo(report, "paint camera", OutlinePass.RestorePaintCamera);
+            Undo(report, "hidden things", Hidden.Clear);
             Undo(report, "tiny things", TinyThings.Clear);
             Undo(report, "people", People.Clear);
             Undo(report, "ship shadows", ShipShadows.Clear);
@@ -195,6 +199,7 @@ namespace SailwindPerformance
             Undo(report, "shops", Shops.Clear);
             Undo(report, "crates", Crates.Clear);
             Undo(report, "ropes", Ropes.Clear);
+            Undo(report, "lamps", Lamps.Clear);
             Undo(report, "far islands", FarIslands.Clear);
             Undo(report, "sea floor", SeaFloor.Clear);
             Undo(report, "sunken land", SunkenLand.Clear);
