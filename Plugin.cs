@@ -85,6 +85,7 @@ namespace SailwindPerformance
                 Install("people", () => People.Install(_harmony));
                 Install("other mods", () => OtherMods.Install(_harmony));
                 Install("Harun Ship's paint", () => HarunPaint.Install(_harmony));
+                Install("Swan's files", () => SwanFiles.Install(_harmony));
                 Install("skies", () => Skies.Install(_harmony));
                 Install("food", () => Food.Install(_harmony));
                 Install("hammocks", () => Hammocks.Install(_harmony));
@@ -146,7 +147,15 @@ namespace SailwindPerformance
             if (!_stopped) Cargo.LateUpdate();
         }
 
-        private void OnDestroy() => Stop();
+        // The game closes: nothing needs putting back, and what islands are still being built stand on is going away.
+        private bool _quitting;
+        private void OnApplicationQuit() => _quitting = true;
+
+        private void OnDestroy()
+        {
+            if (_quitting) _stopped = true;
+            else Stop();
+        }
 
         /// <summary>
         /// Stops this copy of the mod and puts everything back as the game has it. Used by the Virtual Crew harness's hot

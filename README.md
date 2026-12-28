@@ -40,7 +40,7 @@ Each change has its own setting, in the mod's config file or in game with a BepI
 - **Other mods:** changes to the work of Breathing Lateens, Cape Mercy, EconomyOverhaul, Hanging Hammock, Hooks Hang More and Tamarack Island. Each names its mod.
 - **Processor and memory:** which cores the game uses, and when memory is cleaned up.
 - **Game Load:** what launching and loading a save do faster in general, and the notice about it.
-- **Mod Load:** the same for single mods: Cape Mercy, Harun Ship, Tamarack Island and Terra Incognita, and every mod with unpacked copies of its files. Each names its mod.
+- **Mod Load:** the same for single mods: Cape Mercy, Harun Ship, Swan, Tamarack Island and Terra Incognita, and every mod with unpacked copies of its files. Each names its mod.
 
 The likeliest causes come first under each heading, and each description starts with what you would notice. Settings from an older version are carried over.
 

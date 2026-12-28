@@ -70,6 +70,7 @@ namespace SailwindPerformance
         internal const string ShortPathName = "Fewer file searches while launching";
         internal const string LateSavesName = "Write settings files once while launching";
         public static ConfigEntry<bool> QuickHarunPaint;
+        public static ConfigEntry<bool> QuickSwanFiles;
         public static ConfigEntry<bool> SpreadCape;
         public static ConfigEntry<bool> LateCapeSounds;
         public static ConfigEntry<bool> CapePeopleInTurn;
@@ -282,6 +283,9 @@ namespace SailwindPerformance
             QuickHarunPaint = Setting(ModLoad, "Harun Ship: make its paint pictures faster", true,
                 "Turn off if the painted wood of Harun Ship looks wrong. Takes effect at the next launch.\n" +
                 "The mod makes grey copies of its wood pictures at every launch, for the shipyard to paint. This makes the same copies with all processor cores at once.");
+            QuickSwanFiles = Setting(ModLoad, "Swan: read its ship files in one go", true,
+                "Turn off if parts of Swan or Cygnet are missing or misshapen. Takes effect at the next launch.\n" +
+                "The game stands still for some seconds after the menu comes up, while the mod builds its ships. It reads their shapes from the disk a few bytes at a time; this gives it each file whole, which makes the wait about a second shorter.");
             SpreadTamarack = Setting(ModLoad, "Tamarack Island: build the islands while you play", true,
                 "Turn off if Tamarack or the Dalkey Islands are missing or wrong after you load a game.\n" + Spreading);
             SpreadTerra = Setting(ModLoad, "Terra Incognita: build the islands while you play", true,
