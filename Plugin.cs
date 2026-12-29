@@ -14,7 +14,7 @@ namespace SailwindPerformance
     {
         public const string PLUGIN_ID = "com.johngilb.sailwindperformance";
         public const string PLUGIN_NAME = "Sailwind Performance";
-        public const string PLUGIN_VERSION = "1.3.1";
+        public const string PLUGIN_VERSION = "1.3.2";
 
         public static Plugin Instance { get; private set; }
         public static BepInEx.Logging.ManualLogSource Log;
@@ -152,7 +152,13 @@ namespace SailwindPerformance
 
         // The game closes: nothing needs putting back, and what islands are still being built stand on is going away.
         private bool _quitting;
-        private void OnApplicationQuit() => _quitting = true;
+        private void OnApplicationQuit()
+        {
+            _quitting = true;
+            // Except this: with collecting switched off, Unity's Mono never wakes the thread it then waits 40 s for.
+            try { Memory.Clear(); }
+            catch (Exception e) { Log.LogError("Collecting memory was not switched on again: " + e); }
+        }
 
         private void OnDestroy()
         {
