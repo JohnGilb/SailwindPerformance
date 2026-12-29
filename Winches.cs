@@ -38,6 +38,8 @@ namespace SailwindPerformance
         private static bool _ready;
         // The winches Virtual Crew's hands are working: of the ship, and of the others the player has out.
         private static Func<IDictionary> _crew, _others;
+        // A Virtual Crew loaded since (the harness's hot reload), until it is running: its hands are the ones to watch then.
+        private static volatile Assembly _newCrew;
 
         internal static int RestingCount => Asleep.Count;
 
@@ -57,7 +59,11 @@ namespace SailwindPerformance
                         return;
                     }
             }
-            if (!FindCrew()) return;
+            Assembly crew = null;
+            foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies())
+                if (a.GetType(Manager) != null) crew = a;   // the last one loaded
+            AppDomain.CurrentDomain.AssemblyLoad += Loaded;
+            if (!FindCrew(crew)) return;
             harmony.Patch(update, postfix: new HarmonyMethod(typeof(Winches), nameof(Ran)) { priority = Priority.Last });
             harmony.Patch(AccessTools.Method(typeof(GPButtonRopeWinch), "AttachToController"), new HarmonyMethod(typeof(Winches), nameof(WakeOne)));
             // Everything is lit up when the outline camera comes back on, and only a winch's own script puts it out.
@@ -65,14 +71,33 @@ namespace SailwindPerformance
             _ready = true;
         }
 
-        private static bool FindCrew()
+        private const string Manager = "SailwindVirtualCrew.VirtualCrewManager";
+
+        private static void Loaded(object sender, AssemblyLoadEventArgs e)
+        {
+            string name = e.LoadedAssembly.GetName().Name;
+            if (name == "SailwindVirtualCrew" || name.StartsWith("SailwindVirtualCrew.g", StringComparison.Ordinal)) _newCrew = e.LoadedAssembly;
+        }
+
+        // Asking for its manager would make one, so not before its plugin is there.
+        private static void FollowCrew()
+        {
+            Assembly crew = _newCrew;
+            Type plugin = crew.GetType("SailwindVirtualCrew.Plugin");
+            MethodInfo instance = plugin != null ? AccessTools.PropertyGetter(plugin, "Instance") : null;
+            if (instance != null && !(instance.Invoke(null, null) as UnityEngine.Object)) return;
+            _newCrew = null;
+            if (FindCrew(crew)) return;
+            _ready = false;
+            WakeAll();
+        }
+
+        private static bool FindCrew(Assembly crew)
         {
             _crew = _others = null;
-            Assembly crew = null;
-            foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies())
-                if (a.GetType("SailwindVirtualCrew.VirtualCrewManager") != null) crew = a;   // the last one loaded
             if (crew == null) return true;
-            Type manager = crew.GetType("SailwindVirtualCrew.VirtualCrewManager");
+            Type manager = crew.GetType(Manager);
+            if (manager == null) return false;
             MethodInfo instance = AccessTools.PropertyGetter(manager, "Instance");
             FieldInfo instructions = AccessTools.Field(manager, "crewWinchInstructions");
             if (instance == null || instructions == null || !typeof(IDictionary).IsAssignableFrom(instructions.FieldType))
@@ -93,6 +118,8 @@ namespace SailwindPerformance
 
         internal static void Clear()
         {
+            AppDomain.CurrentDomain.AssemblyLoad -= Loaded;
+            _newCrew = null;
             WakeAll();
             _ready = false;
         }
@@ -135,6 +162,7 @@ namespace SailwindPerformance
 
         internal static void Update()
         {
+            if (_ready && _newCrew != null) FollowCrew();
             if (Asleep.Count == 0) return;
             if (!Plugin.RestWinches.Value || GameState.currentShipyard)
             {
