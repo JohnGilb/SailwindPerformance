@@ -213,6 +213,9 @@ namespace SailwindPerformance
 
         private static bool Hide(Thing t, ref int made)
         {
+            // Destroyed since it was last looked at; the next look round takes it off the list.
+            foreach (Renderer r in t.Parts)
+                if (!r) return false;
             if (!t.Group)
             {
                 if (made >= MadeAtOnce) return false;
@@ -249,7 +252,7 @@ namespace SailwindPerformance
         private static bool OnlyOf(Thing t, LODGroup g)
         {
             foreach (LOD level in g.GetLODs())
-                foreach (Renderer r in level.renderers)
+                foreach (Renderer r in level.renderers ?? new Renderer[0])
                     if (r && r.enabled && Array.IndexOf(t.Parts, r) < 0) return false;
             return true;
         }
@@ -637,7 +640,8 @@ namespace SailwindPerformance
                 camera.RemoveCommandBuffer(CameraEvent.AfterForwardOpaque, _copy);
                 _stage = Stage.Reading;
                 int job = _job;
-                AsyncGPUReadback.Request(_small, 0, TextureFormat.RFloat, r => Arrived(r, job));
+                // In its own format: naming one, even the same, has Unity log an error for every picture.
+                AsyncGPUReadback.Request(_small, 0, r => Arrived(r, job));
             }
             catch (Exception e) { Fail(e); }
         }
