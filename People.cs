@@ -267,7 +267,7 @@ namespace SailwindPerformance
         {
             if (!who || !who.gameObject.activeInHierarchy) yield break;
             DropCopy(who);
-            if (who.GetComponent<LODGroup>()) { Refused[id] = float.MaxValue; yield break; }
+            if (OwnBody(who.transform) || who.GetComponent<LODGroup>()) { Refused[id] = float.MaxValue; yield break; }
 
             List<SkinnedMeshRenderer> parts = Worn(who);
             if (parts.Count < 4) { Refused[id] = Time.unscaledTime + 30f; yield break; }
@@ -373,6 +373,10 @@ namespace SailwindPerformance
                 if (t.name.StartsWith("VC_VisualCrew_", StringComparison.Ordinal)) return true;
             return false;
         }
+
+        // The player's own, from Player Model. Tamarack dresses it in coats and hats, which it shows only while the renderer
+        // of the head is on; merged, they were gone. It is only one person, so it stays in parts.
+        private static bool OwnBody(Transform t) => t.root.name == "LocalPlayerBodyRoot";
 
         private static bool Kept(Person p)
         {
