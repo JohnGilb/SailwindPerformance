@@ -136,6 +136,9 @@
     <Compile Include="OtherMods.cs" />
     <Compile Include="Food.cs" />
     <Compile Include="FreeShips.cs" />
+    <Compile Include="FarLand.cs" />
+    <Compile Include="StillCrew.cs" />
+    <Compile Include="JobWorkers.cs" />
     <Compile Include="SailShadows.cs" />
     <Compile Include="Winches.cs" />
     <Compile Include="Fittings.cs" />

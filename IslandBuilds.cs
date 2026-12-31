@@ -144,11 +144,23 @@ namespace SailwindPerformance
             string names = null;
             foreach (Builder b in All)
             {
-                bool busy = b == _terra ? b.Under
-                    : (b.Job != null && !b.Job.Finished) || (b.Looked && !b.Hurry && b.On() && Time.unscaledTime < Math.Min(_watchUntil, b.Began + Patience + 10f) && !b.Built());
-                if (busy) names = names == null ? b.Name : names + ", " + b.Name;
+                if (IsBusy(b)) names = names == null ? b.Name : names + ", " + b.Name;
             }
             if (names != null) into.Add("Islands: " + names);
+        }
+
+        private static bool IsBusy(Builder b) => b == _terra ? b.Under
+            : (b.Job != null && !b.Job.Finished) || (b.Looked && !b.Hurry && b.On() && Time.unscaledTime < Math.Min(_watchUntil, b.Began + Patience + 10f) && !b.Built());
+
+        /// <summary>An island is being built, or about to be.</summary>
+        internal static bool Busy
+        {
+            get
+            {
+                foreach (Builder b in All)
+                    if (IsBusy(b)) return true;
+                return false;
+            }
         }
 
         private static void Fail(Builder b)

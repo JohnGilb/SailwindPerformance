@@ -108,6 +108,7 @@ namespace SailwindPerformance
         private static readonly Action[] Parts =
         {
             MainCamera.Update,
+            JobWorkers.Update,
             Memory.Update,
             TinyThings.Update,
             Hidden.Update,
@@ -188,6 +189,7 @@ namespace SailwindPerformance
             Undo(report, "notice", Notice.Clear);
             Undo(report, "patches", () => _harmony?.UnpatchSelf());
             Undo(report, "camera", MainCamera.Clear);
+            Undo(report, "worker threads", JobWorkers.Clear);
             Undo(report, "memory", Memory.Clear);
             Undo(report, "paint camera", OutlinePass.RestorePaintCamera);
             Undo(report, "hidden things", Hidden.Clear);

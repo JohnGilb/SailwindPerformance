@@ -21,13 +21,14 @@ namespace SailwindPerformance
             internal Vector3 One, Two, Up;    // the ends and the sky, seen from what the rope hangs on
             internal Quaternion SelfTurn, AttachedTurn;   // as they were left; some ends are turned by others as well
             internal float Slack, Length, Width;
-            internal Transform Attachment, Parent;
+            internal Transform Self, ClothAt, Attachment, Parent;
             internal ClothRope Cloth;
             internal SkinnedMeshRenderer Skin;
             internal bool NoShadow;
             internal bool ByUs;               // we tell Unity where it is
             internal bool Unseen;             // left alone since it was last on screen
-            internal float LookAt;            // an unseen one is looked at again then
+            internal bool Far;
+            internal float LookAt;            // one unseen or far off is looked at again then
             internal float ShapedAt;
         }
 
@@ -38,7 +39,11 @@ namespace SailwindPerformance
         // the first frame it is back on screen shows it as it was left.
         private const float UnseenFor = 0.12f;
         private const float UnseenMoves = 0.01f;
+        // Beyond this (m) a rope need not be in place to a hair.
+        private const float FarOff = 40f;
+        private const float FarMoves = 0.03f;
         private const int Sections = 11;
+        private static Vector3 _eye;
 
         private static readonly AccessTools.FieldRef<RopeEffect, Transform> EndOne = AccessTools.FieldRefAccess<RopeEffect, Transform>("attachmentOne");
         private static readonly AccessTools.FieldRef<RopeEffect, Transform> EndTwo = AccessTools.FieldRefAccess<RopeEffect, Transform>("attachmentTwo");
@@ -158,6 +163,8 @@ namespace SailwindPerformance
         internal static void Update()
         {
             WatchAway();
+            Camera camera = Camera.main;
+            if (camera) _eye = camera.transform.position;
             if (Time.unscaledTime >= _nextDusk) Dusk();
             if (Time.unscaledTime < _nextPurge) return;
             _nextPurge = Time.unscaledTime + 60f;
@@ -206,16 +213,23 @@ namespace SailwindPerformance
         {
             RopeEffect rope = __instance;
             if (Plugin.CheaperRopes.Value && Settings.clothRopes && Time.timeScale > 0f && OutOfRange(rope) && Leave(rope)) return false;
+            State state;
+            if (!States.TryGetValue(rope, out state)) States[rope] = state = new State { Self = rope.transform };
+            float now = Time.unscaledTime;
+            if (state.Far && now < state.LookAt && now < state.Until && Plugin.CheaperRopes.Value && Settings.clothRopes && !GameState.shipyardUpdatingOrder && Timer(rope) > Time.deltaTime)
+            {
+                Timer(rope) -= Time.deltaTime;
+                return false;
+            }
             // Everything unusual is the game's: no attachment, too far off, not a cloth rope, just made, time to look at the distance.
             if (!Plugin.CheaperRopes.Value || !Settings.clothRopes || OutOfRange(rope) || Timer(rope) <= 0f || GameState.shipyardUpdatingOrder) return Own(rope);
             Transform attachment = rope.attachment;
             ClothRope cloth = Cloth(rope);
             if (!attachment || !cloth || PatchedByOthers()) return Own(rope);
 
-            Transform self = rope.transform;
-            Transform parent = cloth.transform.parent;
-            State state;
-            if (!States.TryGetValue(rope, out state)) States[rope] = state = new State();
+            if (!ReferenceEquals(state.Cloth, cloth)) state.ClothAt = cloth.transform;
+            Transform self = state.Self;
+            Transform parent = state.ClothAt.parent;
             if (!state.Shaped || state.Attachment != attachment || state.Cloth != cloth || state.Parent != parent)
             {
                 // The game shapes it once, which also sizes the rope to its sail.
@@ -233,7 +247,6 @@ namespace SailwindPerformance
             if (!state.Plain) return true;
             Timer(rope) -= Time.deltaTime;
             float length = rope.currentRopeLength = Mathf.Clamp01(rope.currentRopeLength);
-            float now = Time.unscaledTime;
             // Unity also calls one visible that only a lamp draws, for its shadow.
             bool unseen = now < state.Until && state.Skin && (!state.Skin.isVisible || !InView(state.Skin.bounds));
             if (unseen && state.Unseen && now < state.LookAt) return false;
@@ -243,14 +256,19 @@ namespace SailwindPerformance
             Quaternion back = Quaternion.Inverse(parent.rotation);
             Vector3 parentAt = parent.position;
             Vector3 one = back * (selfAt - parentAt), two = back * (attachedAt - parentAt), up = back * Vector3.up;
-            if (unseen)
+            // How far it may be off: nothing to speak of near by, and from afar less than a player can see through any glass.
+            float off = Mathf.Sqrt(Mathf.Min((selfAt - _eye).sqrMagnitude, (attachedAt - _eye).sqrMagnitude));
+            state.Far = off > FarOff;
+            float allowed = unseen ? UnseenMoves : state.Far ? Mathf.Min(off * 2f * FarIslands.PerMetre(), FarMoves) : 0f;
+            float least = allowed > 0f && !unseen ? Mathf.Max(allowed * allowed * 0.25f, Moved) : Moved;
+            if (allowed > 0f)
             {
                 float moved = Mathf.Sqrt(Mathf.Max((one - state.One).sqrMagnitude, (two - state.Two).sqrMagnitude));
                 float speed = moved / Mathf.Max(now - state.ShapedAt, 0.001f);
-                state.LookAt = now + Mathf.Min(UnseenFor * Random.Range(0.7f, 1f), UnseenMoves / Mathf.Max(speed, 0.001f));
+                state.LookAt = now + Mathf.Min(UnseenFor * Random.Range(0.7f, 1f), allowed / Mathf.Max(speed, 0.001f));
             }
             if (now < state.Until && length == state.Length && rope.totalRopeLength == state.Slack && rope.ropeWidth == state.Width
-                && (one - state.One).sqrMagnitude < Moved && (two - state.Two).sqrMagnitude < Moved && (up - state.Up).sqrMagnitude < Tilted
+                && (one - state.One).sqrMagnitude < least && (two - state.Two).sqrMagnitude < least && (up - state.Up).sqrMagnitude < Tilted
                 && self.localRotation == state.SelfTurn && attachment.localRotation == state.AttachedTurn)
                 return false;
             state.One = one;

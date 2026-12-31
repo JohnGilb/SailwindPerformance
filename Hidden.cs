@@ -582,7 +582,8 @@ namespace SailwindPerformance
             _count = Things.Count;
             for (int i = 0; i < _count; i++)
                 if (Things[i].Moving && Things[i].At) Measure(Things[i]);
-            for (int i = _count - 1; i >= 0; i--)
+            // Those destroyed are taken off the list elsewhere, and never hidden; this spares the work on them.
+            for (int i = _turn % Pictures; i < _count; i += Pictures)
                 if (!Things[i].At) _boxes[i].Active = false;
 
             Transform own = camera.transform;

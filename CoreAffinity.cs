@@ -16,6 +16,20 @@ namespace SailwindPerformance
     {
         private static ulong _original;
         private static bool _changed;
+        private static ulong _mask;
+        private static bool _oneEach;
+
+        /// <summary>How many cores the game was put on one thread each by <see cref="CoreMode.Auto"/>; 0 otherwise.</summary>
+        internal static int CoresInUse
+        {
+            get
+            {
+                if (!_changed || Plugin.Cores.Value != CoreMode.Auto || !_oneEach) return 0;
+                int count = 0;
+                for (ulong m = _mask; m != 0UL; m &= m - 1UL) count++;
+                return count;
+            }
+        }
 
         internal static void Apply()
         {
@@ -37,6 +51,7 @@ namespace SailwindPerformance
                 }
                 if (!SetProcessAffinityMask(self, new UIntPtr(mask))) { Plugin.Log.LogWarning("Cores: Windows refused mask 0x" + mask.ToString("X") + "."); return; }
                 _changed = true;
+                _mask = mask;
                 Plugin.Log.LogInfo("Cores: using 0x" + mask.ToString("X") + " (" + why + ").");
             }
             catch (Exception e) { Plugin.Log.LogWarning("Cores: left as they are: " + e.Message); }
@@ -78,8 +93,9 @@ namespace SailwindPerformance
             List<ulong> inGroup = cores.Where(k => (k & best.Mask) != 0UL).ToList();
             // Under six cores the game needs the second threads, and under four the group is too small to be confined to.
             if (inGroup.Count < 4) { why = "its groups of cores are too small"; return 0UL; }
-            ulong mask = inGroup.Count >= 6 ? inGroup.Aggregate(0UL, (m, k) => m | (k & (~k + 1UL))) : best.Mask;
-            why = caches.Count + " groups of cores; one of " + inGroup.Count + " cores chosen" + (inGroup.Count >= 6 ? ", one thread each" : "");
+            _oneEach = inGroup.Count >= 6;
+            ulong mask = _oneEach ? inGroup.Aggregate(0UL, (m, k) => m | (k & (~k + 1UL))) : best.Mask;
+            why = caches.Count + " groups of cores; one of " + inGroup.Count + " cores chosen" + (_oneEach ? ", one thread each" : "");
             return mask;
         }
 

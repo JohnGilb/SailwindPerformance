@@ -14,7 +14,7 @@ namespace SailwindPerformance
     {
         // Farther than any light or land shows.
         private const float Far = 30000f;
-        private const int FarEvery = 10, LookEvery = 5;
+        private const int FarEvery = 10, LookEvery = 5, ShipsEvery = 8;
 
         private static FieldInfo _capeRoot;
         private static int _patched, _frame = -1;
@@ -37,6 +37,9 @@ namespace SailwindPerformance
             InstallHooks(harmony);
             MethodInfo debug = AccessTools.DeclaredMethod(typeof(Debugger), "Update");
             if (debug != null) harmony.Patch(debug, new HarmonyMethod(typeof(OtherMods), nameof(Cheats)));
+            // The game's own: whether each ship of the world is within 10 km, to switch it on or off.
+            MethodInfo ships = AccessTools.DeclaredMethod(typeof(BoatHorizonPerformanceSwitcher), "Update");
+            if (ships != null) harmony.Patch(ships, new HarmonyMethod(typeof(OtherMods), nameof(FarShips)));
 
             // Breathing Lateens.
             Type lateens = AccessTools.TypeByName("BetterLateens.Plugin");
@@ -57,6 +60,19 @@ namespace SailwindPerformance
             if (m == null || m.ReturnType != typeof(void)) return;
             harmony.Patch(m, new HarmonyMethod(typeof(OtherMods), prefix));
             _patched++;
+        }
+
+        // Those switched off count the time to their next look by the frames in which they are asked.
+        private static readonly AccessTools.FieldRef<BoatHorizon, float> NextLook = AccessTools.FieldRefAccess<BoatHorizon, float>("updateCooldown");
+        private static float _skipped;
+        private static bool FarShips(BoatHorizonPerformanceSwitcher __instance)
+        {
+            if (!Plugin.RestFarScripts.Value || !GameState.playing || GameState.recovering) { _skipped = 0f; return true; }
+            if (!Turn(ShipsEvery)) { _skipped += Time.deltaTime; return false; }
+            foreach (BoatHorizon ship in __instance.horizons)
+                if (ship && !ship.transform.parent.gameObject.activeInHierarchy) NextLook(ship) -= _skipped;
+            _skipped = 0f;
+            return true;
         }
 
         private static bool Turn(int every) => Time.frameCount % every == 0;

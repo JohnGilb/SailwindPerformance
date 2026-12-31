@@ -5,10 +5,12 @@ A [BepInEx](https://github.com/BepInEx/BepInEx) mod that makes [Sailwind](https:
 Sailwind is mostly limited by the processor, so that is where the savings are:
 
 - **Processor cores:** on processors whose cores are split into groups (most Ryzen 9, for example), keeps the game on one group.
+- **Worker threads:** when it keeps the game on one group of cores, only as many of Unity's worker threads work as there are cores to spare.
 - **Unused cameras:** skips the item outline and hull painting cameras when they have nothing to show.
 - **Distant details:** skips parts of far-off islands that are smaller than a couple of pixels.
 - **Hidden things:** what is wholly behind a house, a hill or a deck is not got ready for drawing, unless its shadow can be seen. The game itself skips only what is outside your view. It helps most in busy harbours.
 - **People:** draws each person as one mesh instead of 13 to 17, and switches the unused pieces off.
+- **Crews of your other ships:** shown as they stood within the last second once they are too small to see them breathe, instead of being bent into their pose every frame.
 - **Lantern shadows:** everything lying still on your ship casts its shadow through a few combined meshes instead of piece by piece, crates and barrels with a simple box or barrel shape. Optionally, ropes cast none at night (off by default).
 - **Far lanterns:** optionally, the light of lanterns on ships over 80 m away is worked out in a simpler way (off by default, since it shows: it reaches sails and quays through the decks).
 - **Ropes:** works out a rope's shape only when one of its ends has moved, and less often for ropes out of sight.
@@ -27,6 +29,7 @@ Sailwind is mostly limited by the processor, so that is where the savings are:
 - **Ocean:** its work goes to the graphics card together with the rest of the picture, and what all its patches share is worked out once.
 - **Sky:** its colours are mixed in the materials there are, instead of making and destroying new ones each frame.
 - **Ships:** kept apart from the rest of the world, so Unity does not go through every island when one of them moves.
+- **Far islands and laid-up ships:** also kept apart until you come nearer, so Unity does not go through all of them whenever a storm or an anchor moves.
 - **Sails:** how much they take the wind from each other is worked out two or three times a second instead of ten.
 - **Camera:** looked up once a frame for the game and all its mods.
 - **Memory:** cleaned up less often and preferably while you sleep, and autosaves stop the game for about half as long.
@@ -38,7 +41,7 @@ Each change has its own setting, in the mod's config file or in game with a BepI
 
 - **Safe to leave on:** very unlikely to be the cause.
 - **If something looks wrong:** people, shadows, ropes, islands, flames, sky and sea.
-- **If something acts wrong:** ships, items, shops, harbours, winches, doors, sails and food. If another mod cannot find your ship, try *Ships apart from the world*.
+- **If something acts wrong:** ships, items, shops, harbours, winches, doors, sails and food. If another mod cannot find your ship, try *Ships apart from the world* or *Far islands apart from the world*.
 - **Other mods:** changes to the work of Breathing Lateens, Cape Mercy, EconomyOverhaul, Hanging Hammock and Hooks Hang More. Each names its mod.
 - **Processor and memory:** which cores the game uses, and when memory is cleaned up.
 - **Game Load:** what launching and loading a save do faster in general, and the notice about it.

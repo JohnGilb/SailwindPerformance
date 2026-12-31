@@ -36,6 +36,7 @@ namespace SailwindPerformance
 
         public static ConfigEntry<bool> MergePeople;
         public static ConfigEntry<bool> StoreClothes;
+        public static ConfigEntry<bool> StillFarCrew;
         public static ConfigEntry<bool> NoHiddenShadows;
         public static ConfigEntry<bool> CombineShadows;
         public static ConfigEntry<bool> NoRopeShadows;
@@ -50,6 +51,7 @@ namespace SailwindPerformance
         public static ConfigEntry<bool> NearSeaFloor;
 
         public static ConfigEntry<bool> SeparateShips;
+        public static ConfigEntry<bool> SeparateLand;
         public static ConfigEntry<bool> RestItems;
         public static ConfigEntry<bool> RunningWeight;
         public static ConfigEntry<bool> RestShops;
@@ -84,6 +86,7 @@ namespace SailwindPerformance
 
         public static ConfigEntry<CoreMode> Cores;
         public static ConfigEntry<string> CustomCores;
+        public static ConfigEntry<bool> FewerWorkers;
         public static ConfigEntry<bool> HoldCleanup;
         public static ConfigEntry<bool> QuietSaves;
 
@@ -150,6 +153,10 @@ namespace SailwindPerformance
                 "Turn off if people wear the wrong clothes or none.\n" +
                 "Each of the game's people carries all 700 pieces of clothing there are, and Unity goes through them whenever the ship they are on moves. " +
                 "This keeps what nobody wears off the ship. Needs One mesh per person.");
+            StillFarCrew = Setting(Looks, "Far crews stand still", true,
+                "Turn off if the crew of another ship is missing, appears twice or stands in the wrong place.\n" +
+                "The crews of your other ships, in Virtual Crew, are bent into their pose again each frame. This shows them, once they are too small " +
+                "to see them breathe, as they stood within the last second. Needs One mesh per person.");
             NoHiddenShadows = Setting(Looks, "No shadows of people below deck", true,
                 "Turn off if somebody's shadow is missing, near an open hatch for example.\n" +
                 "Someone below deck, out of your sight, still casts a shadow for the sun, which no light there shows. This leaves it out " +
@@ -206,6 +213,9 @@ namespace SailwindPerformance
                 "Turn off if a ship, or something aboard, jumps or is in the wrong place, or if another mod does not find your ship.\n" +
                 "The game keeps everything in one big tree, which Unity goes through again and again as long as something in it moves. This keeps " +
                 "the ships that are out sailing apart from it.");
+            SeparateLand = Setting(Acts, "Far islands apart from the world", true,
+                "Turn off if an island is missing or in the wrong place, or another mod does not find an island or a ship.\n" +
+                "Does the same with islands over 5 km away, and with ships laid up that far off. They are back in the tree by 4 km.");
             RestItems = Setting(Acts, "Rest items lying still", true,
                 "Turn off if you cannot point at or pick up an item, an item hangs in the air, or cargo goes missing.\n" +
                 "Shop goods out of reach and everything lying still aboard your ship stop checking every frame whether they have moved. They " +
@@ -326,6 +336,11 @@ namespace SailwindPerformance
                 "Off = leave it to Windows. Custom = use the mask below.");
             CustomCores = Setting(Computer, "Custom core mask", "0x0",
                 "Only for Cores = Custom: the logical processors to use, as a hexadecimal mask (0x555 = the first six cores, one thread each).");
+            FewerWorkers = Setting(Computer, "Fewer worker threads", true,
+                "Turn off if the game stutters or hangs while you play.\n" +
+                "Unity starts a thread for every processor there is, and they crowd each other on the group of cores chosen above. While you " +
+                "play, this has only as many of them work as there are cores to spare. Only does something with Cores = Auto on a processor " +
+                "with separate groups.");
             HoldCleanup = Setting(Computer, "Clean up memory less often", true,
                 "Turn off if the computer runs short of memory in long sessions.\n" +
                 "Unity stops the game for 30-50 ms every several seconds to find memory it can use again. This lets 256 MB to 1 GB pile up first, " +

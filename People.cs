@@ -37,6 +37,7 @@ namespace SailwindPerformance
             internal int Stored, Look;
             internal bool Stores, Settled;
             internal bool Below;              // under a deck and out of sight, so nobody sees the shadow
+            internal StillCrew.Copy Still;    // of Virtual Crew's own only
         }
 
         /// <summary>A piece of clothing a person does not wear, and where in their wardrobe it belongs.</summary>
@@ -63,7 +64,9 @@ namespace SailwindPerformance
         private static readonly List<SkinnedMeshRenderer> Found = new List<SkinnedMeshRenderer>();
         private static readonly MeshReader Reader = new MeshReader();
         private static IEnumerator _merge;
-        private static int _check;
+        // Everyone within a quarter of a second or so, even with several crews about.
+        private const int StillAtOnce = 5;
+        private static int _check, _still;
         private static float _height;
         private static FieldInfo _template;
         private static bool _templateLooked;
@@ -166,6 +169,9 @@ namespace SailwindPerformance
             if (Known.TryGetValue(__0.GetInstanceID(), out person)) Undo(person);
             else DropCopy(__0);
             Refused[__0.GetInstanceID()] = Time.unscaledTime + 1f;   // the parts change over the next frames
+            // The walk through the world can take minutes to come by a crew that has just appeared, and until then each of
+            // them has every piece of clothing there is aboard.
+            if (Figure(__0.transform) && !Again.Contains(__0)) Again.Add(__0);
         }
 
         /// <summary>Called for everyone met on the walk through the world.</summary>
@@ -208,6 +214,15 @@ namespace SailwindPerformance
                 }
             }
             if (All.Count == 0) return;
+            for (int i = Mathf.Min(StillAtOnce, All.Count); i > 0; i--)
+            {
+                if (++_still >= All.Count) _still = 0;
+                Person far = All[_still];
+                if (far.Still == null) continue;
+                bool made = far.Still.Shown;
+                StillCrew.Look(far.Still, far.Whole, far.Root.transform);
+                if (!made && far.Still.Shown) SetLevels(far);
+            }
             // In turns: the rays of the one, the parts of the other.
             int turn = Time.frameCount & 7;
             if (turn == 0) Shade();
@@ -334,7 +349,9 @@ namespace SailwindPerformance
             Known[id] = person;
             All.Add(person);
 
-            person.Stores = Crewman(who.transform);
+            Transform figure = Figure(who.transform);
+            person.Stores = figure;
+            if (figure) person.Still = new StillCrew.Copy { Figure = figure, At = figure.localPosition };
             if (!person.Stores || !Plugin.StoreClothes.Value)
             {
                 person.Settled = true;
@@ -367,11 +384,11 @@ namespace SailwindPerformance
         }
 
         // Virtual Crew's own. Nobody copies those; the people of the land are copied by several mods, which want them whole.
-        private static bool Crewman(Transform t)
+        private static Transform Figure(Transform t)
         {
             for (; t; t = t.parent)
-                if (t.name.StartsWith("VC_VisualCrew_", StringComparison.Ordinal)) return true;
-            return false;
+                if (t.name.StartsWith("VC_VisualCrew_", StringComparison.Ordinal)) return t;
+            return null;
         }
 
         // The player's own, from Player Model. Tamarack dresses it in coats and hats, which it shows only while the renderer
@@ -411,7 +428,7 @@ namespace SailwindPerformance
             p.Lod.SetLODs(new[]
             {
                 new LOD(Never, p.Parts.Where(r => r).Cast<Renderer>().ToArray()),
-                new LOD(_height, new Renderer[] { p.Whole }),
+                new LOD(_height, p.Still != null && p.Still.Shown ? new Renderer[] { p.Whole, p.Still.Shown } : new Renderer[] { p.Whole }),
             });
             p.Lod.size = size;
             p.Lod.localReferencePoint = centre;
@@ -462,6 +479,7 @@ namespace SailwindPerformance
         {
             ShadowCastingMode mode = p.Below ? ShadowCastingMode.Off : p.Parts[0].shadowCastingMode;
             if (p.Whole.shadowCastingMode != mode) p.Whole.shadowCastingMode = mode;
+            if (p.Still != null) StillCrew.Match(p.Still, p.Whole);
         }
 
         // Whatever a ray meets by default, less the capsule around the ship's hull (layer 13), which people are inside of.
@@ -512,6 +530,7 @@ namespace SailwindPerformance
         private static void Undo(Person p)
         {
             if (p.Lod) UnityEngine.Object.DestroyImmediate(p.Lod);
+            if (p.Still != null) StillCrew.Drop(p.Still);
             if (p.Whole) UnityEngine.Object.DestroyImmediate(p.Whole.gameObject);
             Unpack(p);
             Switch(p, true);
@@ -524,6 +543,7 @@ namespace SailwindPerformance
         {
             All.Remove(p);
             Known.Remove(p.Id);
+            if (p.Still != null) StillCrew.Drop(p.Still);
             Unpack(p);
             if (p.Mesh) UnityEngine.Object.Destroy(p.Mesh);
         }

@@ -41,12 +41,19 @@ namespace SailwindPerformance
             var model = swan != null ? AccessTools.DeclaredMethod(swan, "Template") : null;
             if (model != null) harmony.Patch(model, postfix: new HarmonyMethod(typeof(FreeShips), nameof(Model)));
             _installed = true;
+            FarLand.Install(harmony);
         }
 
         /// <summary>In a physics step, when a ship is where physics has it and not drawn somewhere between two steps.</summary>
         internal static void FixedUpdate()
         {
-            if (!_installed || Time.unscaledTime < _next) return;
+            if (!_installed) return;
+            Transform world = Refs.shiftingWorld;
+            bool still = GameState.playing && !GameState.currentlyLoading && !GameState.justStarted && !GameState.recovering && !GameState.waitingForShift
+                && !GameState.currentShipyard && world && AtOrigin(world);
+            if (!GameState.playing || GameState.currentlyLoading || GameState.justStarted) _playingSince = Time.unscaledTime;
+            FarLand.FixedUpdate(world, still ? Time.unscaledTime - _playingSince : 0f);
+            if (Time.unscaledTime < _next) return;
             _next = Time.unscaledTime + LookEvery;
             if (_world != Refs.shiftingWorld)
             {
@@ -58,17 +65,10 @@ namespace SailwindPerformance
                 if (!Free[i] || Free[i].parent) Free.RemoveAt(i);
             if (!Plugin.SeparateShips.Value)
             {
-                Clear();
+                Rejoin();
                 return;
             }
-            if (!GameState.playing || GameState.currentlyLoading || GameState.justStarted)
-            {
-                _playingSince = Time.unscaledTime;
-                return;
-            }
-            if (Time.unscaledTime - _playingSince < SettleFor || GameState.recovering || GameState.waitingForShift || GameState.currentShipyard) return;
-            // They keep their places only if the world lies exactly at the origin.
-            if (_world.position != Vector3.zero || _world.rotation != Quaternion.identity || _world.lossyScale != Vector3.one || _world.parent) return;
+            if (!still || Time.unscaledTime - _playingSince < SettleFor) return;
             for (int i = _world.childCount - 1; i >= 0; i--)
             {
                 Transform t = _world.GetChild(i);
@@ -77,6 +77,9 @@ namespace SailwindPerformance
                 Free.Add(t);
             }
         }
+
+        // They keep their places only if the world lies exactly at the origin.
+        private static bool AtOrigin(Transform world) => world.position == Vector3.zero && world.rotation == Quaternion.identity && world.lossyScale == Vector3.one && !world.parent;
 
         // The player's ships and those for sale. The game's and Economy Overhaul's traders are looked for in the tree, and the
         // Swan sets her boats down beside herself.
@@ -89,6 +92,12 @@ namespace SailwindPerformance
 
         internal static void Clear()
         {
+            FarLand.Clear();
+            Rejoin();
+        }
+
+        private static void Rejoin()
+        {
             foreach (Transform t in Free)
                 if (t && !t.parent && _world) t.SetParent(_world, false);
             Free.Clear();
@@ -97,6 +106,7 @@ namespace SailwindPerformance
         // The game moves the sea's origin just before it moves all that is in the tree by the same amount the other way.
         private static void Shifted(Vector3 __0)
         {
+            FarLand.Shift(-__0);
             foreach (Transform t in Free)
             {
                 try { if (t && !t.parent) t.Translate(-__0, Space.World); }
@@ -112,11 +122,12 @@ namespace SailwindPerformance
 
         private static void Model(object __instance, ref GameObject __result)
         {
-            if (__result || Free.Count == 0) return;
+            if (__result) return;
             var name = Traverse.Create(__instance).Field("TemplateName").Property("Value").GetValue<string>();
             if (string.IsNullOrEmpty(name)) return;
             foreach (Transform t in Free)
                 if (t && t.name.StartsWith(name) && t.GetComponent<SaveableObject>()) __result = t.gameObject;
+            if (!__result) __result = FarLand.Named(name);
         }
     }
 }

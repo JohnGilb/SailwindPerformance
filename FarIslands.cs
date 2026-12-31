@@ -95,6 +95,9 @@ namespace SailwindPerformance
             return _perMetre = Tolerance * finest;
         }
 
+        /// <summary>The size of a pixel (m) for each metre away, in the sharpest view there is.</summary>
+        internal static float Pixel() => PerMetre() / Tolerance;
+
         /// <summary>1, or less while there is a sharper view than the player's own.</summary>
         internal static float Zoom()
         {
