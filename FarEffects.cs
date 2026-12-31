@@ -8,7 +8,8 @@ namespace SailwindPerformance
     /// The flames of lamps for sale on islands hundreds of kilometres away flicker on all the time, and Unity goes through
     /// every one of them several times a frame. Flames, smoke and spray that are far off and not on screen are held where
     /// they are, and go on when they come back. So are those on screen of which each spark (or gull) is less than half a
-    /// pixel, and sounds that go on and on where they can't be heard.
+    /// pixel, and sounds that go on and on where they can't be heard. Not those that a script feeds spark by spark: it may
+    /// put them anywhere and in any size, as Cape Mercy does with the sea smoke round the player.
     /// </summary>
     internal static class FarEffects
     {
@@ -81,19 +82,20 @@ namespace SailwindPerformance
             if (e.Held)
             {
                 // Started or stopped by somebody else meanwhile.
-                float away = (e.System.transform.position - eye).magnitude;
+                float away = Away(e, eye);
                 if (!e.System.isPaused)
                 {
                     e.Held = false;
                     Show(e);
                 }
-                else if (e.Drawn.isVisible || away < Back || e.Hidden && e.Size > away * FarIslands.PerMetre() * Tiny * 1.2f) Release(e);
+                else if (e.Drawn.isVisible || away < Back || e.Hidden && e.Size > away * FarIslands.PerMetre() * Tiny * 1.2f
+                    || ByHand(e.System)) Release(e);
             }
             else if (e.System.isPlaying)
             {
-                float away = (e.System.transform.position - eye).magnitude;
-                if (away < Far) return;
-                if (e.Drawn.isVisible)
+                float away = Away(e, eye);
+                if (away < Far || ByHand(e.System)) return;
+                if (e.Drawn.isVisible && e.System.particleCount > 0)
                 {
                     if (e.Size <= 0f || e.Size > away * FarIslands.PerMetre() * Tiny) return;
                     e.Hidden = true;
@@ -102,6 +104,23 @@ namespace SailwindPerformance
                 e.System.Pause(false);
                 e.Held = true;
             }
+        }
+
+        // Its sparks may be far from the thing they belong to.
+        private static float Away(Effect e, Vector3 eye)
+        {
+            float away = (e.System.transform.position - eye).magnitude;
+            if (away < Back || e.System.particleCount == 0) return away;
+            return Mathf.Min(away, Mathf.Sqrt(e.Drawn.bounds.SqrDistance(eye)));
+        }
+
+        // It has sparks but makes none of its own, so they come from a script. Without sparks it may be held: it goes on by
+        // itself as soon as it is given one.
+        private static bool ByHand(ParticleSystem system)
+        {
+            if (system.particleCount == 0) return false;
+            ParticleSystem.EmissionModule emission = system.emission;
+            return !emission.enabled || emission.rateOverTimeMultiplier <= 0f && emission.rateOverDistanceMultiplier <= 0f && emission.burstCount == 0;
         }
 
         private static void Show(Effect e)
