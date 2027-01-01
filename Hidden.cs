@@ -108,7 +108,14 @@ namespace SailwindPerformance
         private static float _takenAt, _started;
 
         /// <summary>Whether a group is switched on because its thing is hidden, and must be left alone.</summary>
-        internal static bool Holds(LODGroup group) => Held.Count > 0 && Held.Contains(group);
+        internal static bool Holds(LODGroup group) => Held.Count > 0 && Held.Contains(group) || ItemParts.Holds(group);
+
+        /// <summary>Shows a thing again and leaves its group to <see cref="ItemParts"/>.</summary>
+        internal static void LetGo(Renderer r)
+        {
+            Thing t;
+            if (ByRenderer.TryGetValue(r.GetInstanceID(), out t) && t.Off) Show(t);
+        }
 
         internal static void Update()
         {
@@ -216,6 +223,7 @@ namespace SailwindPerformance
             // Destroyed since it was last looked at; the next look round takes it off the list.
             foreach (Renderer r in t.Parts)
                 if (!r) return false;
+            if (t.Group && ItemParts.Holds(t.Group)) return false;
             if (!t.Group)
             {
                 if (made >= MadeAtOnce) return false;
@@ -226,6 +234,7 @@ namespace SailwindPerformance
                     return false;
                 }
             }
+            if (ItemParts.Holds(t.Group)) return false;
             t.WasOff = !t.Group.enabled;
             if (t.WasOff) t.Group.enabled = true;
             t.Group.ForceLOD(t.Group.lodCount);

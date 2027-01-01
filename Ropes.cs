@@ -1,5 +1,8 @@
+using BepInEx.Configuration;
 using HarmonyLib;
+using System;
 using System.Collections.Generic;
+using System.Reflection;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -57,6 +60,14 @@ namespace SailwindPerformance
         private static float _nextPurge;
         private static bool _othersChecked, _others;
 
+        internal static ClothRope ClothOf(RopeEffect rope) => Cloth(rope);
+
+        internal static void EachCloth(Action<ClothRope> to)
+        {
+            foreach (State state in States.Values)
+                if (state.Cloth) to(state.Cloth);
+        }
+
         internal static void Install(Harmony harmony) =>
             harmony.Patch(AccessTools.Method(typeof(RopeEffect), "LateUpdate"), new HarmonyMethod(typeof(Ropes), nameof(Before)));
 
@@ -70,7 +81,8 @@ namespace SailwindPerformance
                 Measured(state, true);
                 Shadow(state, true);
             }
-            _bare = false;
+            _bare = _theirs = false;
+            _nextTheirs = 0f;
             States.Clear();
         }
 
@@ -160,8 +172,48 @@ namespace SailwindPerformance
             return true;
         }
 
+        // Performance Tweaks does the same work, and both would do it for every rope, each undoing what the other has just done. The
+        // player has settings there for how ropes look, so it keeps them while it leaves unchanged ropes alone as well.
+        private static Func<bool> _tweaks;
+        private static bool _theirs;
+        private static float _nextTheirs;
+
+        /// <summary>Called once every mod is there.</summary>
+        internal static void FindOthers()
+        {
+            Type settings = AccessTools.TypeByName("PerformanceTweaks.Configuration.ModConfig"), guard = AccessTools.TypeByName("PerformanceTweaks.Runtime.RopeLodGuard");
+            MethodInfo skip = settings != null ? AccessTools.PropertyGetter(settings, "SkipUnchangedRopes") : null;
+            MethodInfo stopped = guard != null ? AccessTools.PropertyGetter(guard, "IsStopped") : null;
+            if (skip == null || skip.ReturnType != typeof(ConfigEntry<bool>) || stopped == null || stopped.ReturnType != typeof(bool)) return;
+            _tweaks = () => skip.Invoke(null, null) is ConfigEntry<bool> on && on.Value && !(bool)stopped.Invoke(null, null);
+        }
+
+        private static void AskOthers()
+        {
+            if (_tweaks == null || Time.unscaledTime < _nextTheirs) return;
+            _nextTheirs = Time.unscaledTime + 1f;
+            bool theirs = _tweaks();
+            if (theirs == _theirs) return;
+            Clear();
+            _theirs = theirs;
+            Plugin.Log.LogInfo(theirs ? "Performance Tweaks sees to the ropes; ours are left to it." : "Ropes are ours again.");
+        }
+
+        // Only what Dusk needs.
+        private static void Note(RopeEffect rope)
+        {
+            State state;
+            if (!States.TryGetValue(rope, out state)) States[rope] = state = new State { Self = rope.transform };
+            ClothRope cloth = Cloth(rope);
+            if (ReferenceEquals(state.Cloth, cloth)) return;
+            state.Cloth = cloth;
+            state.Skin = cloth ? cloth.skinned : null;
+            state.NoShadow = false;
+        }
+
         internal static void Update()
         {
+            AskOthers();
             WatchAway();
             Camera camera = Camera.main;
             if (camera) _eye = camera.transform.position;
@@ -203,7 +255,9 @@ namespace SailwindPerformance
             _othersChecked = true;
             foreach (string step in new[] { "UpdateAttachments", "ApplyLimits", "UpdateTension", "GetSagRates", "DisplayRope" })
                 _others |= Harmony.GetPatchInfo(AccessTools.Method(typeof(RopeEffect), step)) != null;
-            _others |= Harmony.GetPatchInfo(AccessTools.Method(typeof(ClothRope), "UpdateRope")) != null;
+            Patches bend = Harmony.GetPatchInfo(AccessTools.Method(typeof(ClothRope), "UpdateRope"));
+            if (bend != null)
+                foreach (string owner in bend.Owners) _others |= owner != Plugin.PLUGIN_ID;
             _others |= Harmony.GetPatchInfo(AccessTools.Method(typeof(BezierCurve), "GetBezierCurve")) != null;
             if (_others) Plugin.Log.LogInfo("Another mod changes how ropes are drawn; leaving ropes to the game.");
             return _others;
@@ -212,6 +266,11 @@ namespace SailwindPerformance
         private static bool Before(RopeEffect __instance)
         {
             RopeEffect rope = __instance;
+            if (_theirs)
+            {
+                Note(rope);
+                return true;
+            }
             if (Plugin.CheaperRopes.Value && Settings.clothRopes && Time.timeScale > 0f && OutOfRange(rope) && Leave(rope)) return false;
             State state;
             if (!States.TryGetValue(rope, out state)) States[rope] = state = new State { Self = rope.transform };
@@ -248,7 +307,8 @@ namespace SailwindPerformance
             Timer(rope) -= Time.deltaTime;
             float length = rope.currentRopeLength = Mathf.Clamp01(rope.currentRopeLength);
             // Unity also calls one visible that only a lamp draws, for its shadow.
-            bool unseen = now < state.Until && state.Skin && (!state.Skin.isVisible || !InView(state.Skin.bounds));
+            Renderer shown = StillRopes.Shown(cloth, state.Skin);
+            bool unseen = now < state.Until && shown && (!shown.isVisible || !InView(shown.bounds));
             if (unseen && state.Unseen && now < state.LookAt) return false;
             state.Unseen = unseen;
 
@@ -265,7 +325,7 @@ namespace SailwindPerformance
             {
                 float moved = Mathf.Sqrt(Mathf.Max((one - state.One).sqrMagnitude, (two - state.Two).sqrMagnitude));
                 float speed = moved / Mathf.Max(now - state.ShapedAt, 0.001f);
-                state.LookAt = now + Mathf.Min(UnseenFor * Random.Range(0.7f, 1f), allowed / Mathf.Max(speed, 0.001f));
+                state.LookAt = now + Mathf.Min(UnseenFor * UnityEngine.Random.Range(0.7f, 1f), allowed / Mathf.Max(speed, 0.001f));
             }
             if (now < state.Until && length == state.Length && rope.totalRopeLength == state.Slack && rope.ropeWidth == state.Width
                 && (one - state.One).sqrMagnitude < least && (two - state.Two).sqrMagnitude < least && (up - state.Up).sqrMagnitude < Tilted
@@ -352,6 +412,7 @@ namespace SailwindPerformance
                     bones[i].position = Points[i];
                 if (thin) bones[i].localScale = Vector3.one * rope.ropeWidth * 30f;
             }
+            StillRopes.Bent(cloth);
         }
 
         private static readonly Quaternion Left = Quaternion.AngleAxis(-90f, Vector3.up), Right = Quaternion.AngleAxis(90f, Vector3.up);

@@ -1,5 +1,6 @@
 using HarmonyLib;
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
 
@@ -31,7 +32,7 @@ namespace SailwindPerformance
             _rate = AccessTools.FieldRefAccess<Weather, float>("lerpRate");
             _apply = (Action<Weather>)Delegate.CreateDelegate(typeof(Action<Weather>), Need(AccessTools.DeclaredMethod(typeof(Weather), "ApplyWeather")));
             harmony.Patch(Need(AccessTools.DeclaredMethod(typeof(Weather), "UpdateWeather")), new HarmonyMethod(typeof(Skies), nameof(Mix)));
-            harmony.Patch(Need(AccessTools.DeclaredMethod(typeof(WeatherSet), "BlendSets")), new HarmonyMethod(typeof(Skies), nameof(Sets)));
+            harmony.Patch(Need(AccessTools.DeclaredMethod(typeof(WeatherSet), "BlendSets")), new HarmonyMethod(typeof(Skies), nameof(Sets)) { priority = Priority.Last });
         }
 
         internal static void Clear()
@@ -39,6 +40,7 @@ namespace SailwindPerformance
             if (_day) UnityEngine.Object.Destroy(_day);
             if (_dawn) UnityEngine.Object.Destroy(_dawn);
             _day = _dawn = null;
+            Same.Clear();
         }
 
         private static MethodInfo Need(MethodInfo method) => method ?? throw new MissingMethodException("Weather", "a step of the sky");
@@ -54,7 +56,8 @@ namespace SailwindPerformance
             {
                 Patches known = step != null ? Harmony.GetPatchInfo(step) : null;
                 if (known == null) continue;
-                foreach (string owner in known.Owners) _others |= owner != Plugin.PLUGIN_ID;
+                // Alternative Ocean Color only notes down there which seas were mixed, before ours.
+                foreach (string owner in known.Owners) _others |= owner != Plugin.PLUGIN_ID && !(step.Name == "BlendSets" && owner == "DogEggz.AlternativeEmeraldSea");
             }
             if (_others) Plugin.Log.LogInfo("Another mod changes how the sky is mixed; leaving it to the game.");
             return _others;
@@ -98,10 +101,41 @@ namespace SailwindPerformance
             Sky(sky, set.dayPalette.skyMaterial, set.dawnPalette.skyMaterial, dawn);
         }
 
+        // The region's four kinds of weather are mixed with the nearest region's in every frame, though there is something to mix only on
+        // a narrow border: before it nothing changes, and past it all is the nearest region's.
+        private const int AgainAfter = 20;   // frames, in case a mod has changed the region since
+        private struct Whole { internal WeatherSet Of; internal int Until; }
+        private static readonly Dictionary<WeatherSet, Whole> Same = new Dictionary<WeatherSet, Whole>();
+
+        private static bool Settled(WeatherSet blended, WeatherSet one, WeatherSet two, float lerp)
+        {
+            if (!ReferenceEquals(blended, one) || !IsRegions(blended)) return false;
+            if (lerp <= 0f && blended.dayPalette.influence == 1f) return true;
+            if (lerp < 1f)
+            {
+                Same.Remove(blended);
+                return false;
+            }
+            Whole last;
+            if (Same.TryGetValue(blended, out last) && ReferenceEquals(last.Of, two) && Time.frameCount < last.Until) return true;
+            Same[blended] = new Whole { Of = two, Until = Time.frameCount + AgainAfter + (Same.Count & 3) };
+            return false;
+        }
+
+        private static bool IsRegions(WeatherSet set)
+        {
+            RegionBlender blender = RegionBlender.instance;
+            Region r = blender ? blender.blendedRegion : null;
+            return r && (ReferenceEquals(set, r.clearWeather) || ReferenceEquals(set, r.cloudyWeather) || ReferenceEquals(set, r.rainWeather) || ReferenceEquals(set, r.stormWeather));
+        }
+
         // WeatherSet.BlendSets. The blended set is often one of the two it is made from, so both skies are mixed before either is written.
         private static bool Sets(ref WeatherSet blendedSet, WeatherSet setOne, WeatherSet setTwo, float lerp)
         {
             if (!Plugin.CheaperSkies.Value || PatchedByOthers()) return true;
+            if (Settled(blendedSet, setOne, setTwo, lerp)) return false;
+            // Near a storm the game mixes into materials that are the region's own, and counts on their being written again each frame.
+            if (!ReferenceEquals(blendedSet, setOne)) Same.Clear();
             Material day = blendedSet.dayPalette.skyMaterial, dawn = blendedSet.dawnPalette.skyMaterial;
             Material dayOne = setOne.dayPalette.skyMaterial, dawnOne = setOne.dawnPalette.skyMaterial;
             if (!day || !dawn || !dayOne || !dawnOne) return true;

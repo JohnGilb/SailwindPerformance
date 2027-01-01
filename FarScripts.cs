@@ -17,7 +17,7 @@ namespace SailwindPerformance
         private const float Far = 3500f;
         // And this much further off than an island is loaded at.
         private const float Spare = 1500f;
-        private const int Turns = 16;
+        private const int Turns = 32;
 
         private sealed class Script
         {

@@ -42,6 +42,8 @@ namespace SailwindPerformance
         public static ConfigEntry<bool> CombineShadows;
         public static ConfigEntry<bool> NoRopeShadows;
         public static ConfigEntry<bool> CheaperRopes;
+        public static ConfigEntry<bool> StillRopePictures;
+        public static ConfigEntry<bool> MergeItemParts;
         public static ConfigEntry<bool> SkipSunkenLand;
         public static ConfigEntry<bool> SteadyIslands;
         public static ConfigEntry<float> SkipUnderPixels;
@@ -52,6 +54,8 @@ namespace SailwindPerformance
         public static ConfigEntry<bool> NearSeaFloor;
 
         public static ConfigEntry<bool> SimplerLights;
+        public static ConfigEntry<bool> NoMoonShadows;
+        public static ConfigEntry<float> SkipAboardUnderPixels;
 
         public static ConfigEntry<bool> SeparateShips;
         public static ConfigEntry<bool> SeparateLand;
@@ -69,6 +73,13 @@ namespace SailwindPerformance
         public static ConfigEntry<bool> RestCargo;
         public static ConfigEntry<bool> RestHammocks;
         public static ConfigEntry<bool> OneHookCheck;
+        public static ConfigEntry<bool> OneGuiPass;
+        public static ConfigEntry<bool> FewerBundleChecks;
+        public static ConfigEntry<bool> OnlyCustomItems;
+        public static ConfigEntry<bool> RestRopePauser;
+        public static ConfigEntry<bool> RestPlanets;
+        public static ConfigEntry<bool> RestRadios;
+        public static ConfigEntry<bool> RestCigarBoxes;
         public static ConfigEntry<bool> ShowLoading;
         public static ConfigEntry<bool> LaterAutosaves;
         public static ConfigEntry<bool> UnpackedCopies;
@@ -202,6 +213,12 @@ namespace SailwindPerformance
                 "Turn off if flames, smoke, spray or gulls stand still or are missing, or a sound does not come back.\n" +
                 "The flame of every lamp on every island flickers all the time, however far away. This holds flames, smoke and spray that " +
                 "are over 300 m away and not on screen, or too small to see, and sounds out of earshot. They go on as soon as you can see or hear them.");
+            MergeItemParts = Setting(Looks, "Draw still parts of items as one", true,
+                "Turn off if a part of an item aboard is missing, doubled, or late to move.\n" +
+                "Clocks, compasses and the like are made of a dozen or more parts, each drawn by itself. This draws those of one item that lie still and have the same paint in one go, until one of them moves.");
+            StillRopePictures = Setting(Looks, "Still ropes as plain things", true,
+                "Turn off if a rope is missing, doubled, or hangs still while it should move.\n" +
+                "Unity bends every point of every rope anew in each frame. This draws a rope that keeps its shape as a plain thing of that shape, until it is bent again.");
             CheaperSkies = Setting(Looks, "Mix the sky in place", true,
                 "Turn off if the sky, the light or the weather has the wrong colours or does not change.\n" +
                 "The game makes and destroys several materials a frame to mix the colours of the sky. This mixes them in the ones it has.");
@@ -218,6 +235,16 @@ namespace SailwindPerformance
                 "Only the 4 lanterns nearest to you cast shadows, and each thing is lit fully by the 4 strongest lamps on it; the light of the " +
                 "others is worked out in a simpler way. What you will notice: the deck looks a little duller and flatter at night, and some " +
                 "light shines through walls, decks and the hull.");
+            NoMoonShadows = Setting(Noticed, "No shadows by moonlight", false,
+                "Turn on if moonlit nights are slow on a ship full of things.\n" +
+                "To cast shadows, the moon has the ship and everything aboard drawn once more. What you will notice: sails, masts and people " +
+                "cast no shadow on a moonlit deck, and the moon shines below deck too. Lanterns cast theirs as before.");
+            SkipAboardUnderPixels = Setting(Noticed, "Skip item details aboard under pixels", 0f,
+                "Set to 4 or more if a ship full of things is slow, most of all at night.\n" +
+                "Knobs, clock gears, cheeses and the like are drawn from one end of your ship to the other, each by itself, however small they " +
+                "look. This skips parts of items aboard smaller than this many pixels on screen. What you will notice: at 4 hardly anything; " +
+                "at 10 small marks on things near you go missing, such as the pointer on a knob. 0 = draw everything.",
+                new AcceptableValueRange<float>(0f, 10f));
         }
 
         private void BindActs()
@@ -261,22 +288,43 @@ namespace SailwindPerformance
 
         private void BindMods()
         {
+            OneGuiPass = Setting(Mods, "All mods: draw windows once a frame", true,
+                "Turn off if a window or panel of a mod is empty, misplaced or does not react to clicks.\n" +
+                "Unity has every mod that draws on the screen do it twice a frame, the first time to work out where things go. Mods that place things themselves have no use for that and are called once.");
             FewerRopeSearches = Setting(Mods, "Breathing Lateens: fewer rope searches", true,
                 "Turn off if a lateen's ropes do not react, or react late, when you look at them.\n" +
                 "The mod looks for ropes near where you look in every frame. This has it do so every fifth, and always while you hold Alt or click.", was: SmallJobs);
             RestCapeMercy = Setting(Mods, "Cape Mercy: rest while far away", true,
                 "Turn off if the lamps, sounds, people, snow or ice of Cape Mercy are wrong or missing as you arrive.\n" +
                 "The island sees to all of them in every frame, however far away you are. This has it do so less often while it is over 30 km away.", was: SmallJobs);
+            OnlyCustomItems = Setting(Mods, "Custom Item Spawner: look at its own items only", true,
+                "Turn off if an item you made with the mod has the wrong name or weight.\n" +
+                "The mod asks for every item in every frame whether it made it. This skips that in a game where it has made none.");
             RestCargo = Setting(Mods, "EconomyOverhaul: cargo wetness in turns", true,
                 "Turn off if cargo gets wet or dries at the wrong speed.\n" +
                 "The mod checks each piece of cargo every two seconds, but counts down to that in every frame. This has cargo lying still " +
                 "aboard count in every eighth frame. It gets wet and dries as fast as before.", was: "Cargo wetness in turns");
+            FewerBundleChecks = Setting(Mods, "Firewood Bundle: fewer outline checks", true,
+                "Turn off if parts of a bundle light up, or stay lit, when they should not.\n" +
+                "The mod goes over the outline of every item in every frame. This has it do so for what is lit up, and now and then for the rest.");
             RestHammocks = Setting(Mods, "Hanging Hammock: still while out of sight", true,
                 "Turn off if hammocks hang still or crooked.\n" +
                 "The mod swings every hammock in every frame. This stops those you cannot see.", was: "Still hammocks out of sight");
             OneHookCheck = Setting(Mods, "Hooks Hang More: one check for all items", true,
                 "Turn off if you cannot turn an item you are holding or hanging up.\n" +
                 "The mod has every item look for the turning key in every frame. This looks once for all of them.", was: SmallJobs);
+            RestRopePauser = Setting(Mods, "Performance Tweaks: look at still ropes less often", true,
+                "Turn off if ropes lag behind as they come into view or begin to move.\n" +
+                "The mod measures every rope in every frame to see whether it has moved or is out of view. This has it do so up to forty times a second for ropes that hang still, and look for hidden ones in every other frame.");
+            RestPlanets = Setting(Mods, "Realistic Skies: move the planets less often", true,
+                "Turn off if the planets jump across the sky.\n" +
+                "The mod works out the place of each planet in every frame, though they creep. This has it do so in every eighth.");
+            RestRadios = Setting(Mods, "Sailwind Radio: rest radios that are off", true,
+                "Turn off if radios do not start, or their knobs show the wrong text.\n" +
+                "The mod sees to the sound, knobs and hook of every radio in every frame. This has it do so less often for radios that are off and knobs you do not look at.");
+            RestCigarBoxes = Setting(Mods, "Tobacco Pot and Cigars: stuck lids wait", true,
+                "Turn off if the lid of a cigar box does not open.\n" +
+                "A lid with something in its way tries to move in every frame. This has it try four times a second.");
         }
 
         private void BindGameLoad()

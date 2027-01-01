@@ -38,6 +38,12 @@ namespace SailwindPerformance
         private static readonly AccessTools.FieldRef<GoPointerButton, Outline> Line = AccessTools.FieldRefAccess<GoPointerButton, Outline>("outline");
         private static readonly AccessTools.FieldRef<Fender, List<Collider>> Touched = AccessTools.FieldRefAccess<Fender, List<Collider>>("stayedColliders");
 
+        /// <summary>Mods that only change the outline of what is looked at, or of items.</summary>
+        internal static readonly HashSet<string> Outliners = new HashSet<string>
+        {
+            "com.nandbrew.shipyardexpansion", "com.nandbrew.nandtweaks", "com.dizzy.sailwind.fixes", "com.dizzy.sailwind.firewoodbundle"
+        };
+
         private static bool _buttons;
         private static int _next;
 
@@ -65,8 +71,7 @@ namespace SailwindPerformance
                 Patches patches = Harmony.GetPatchInfo(AccessTools.Method(typeof(GoPointerButton), name));
                 if (patches == null) continue;
                 foreach (string owner in patches.Owners)
-                    // These two only change the outline of what is looked at.
-                    if (owner != Plugin.PLUGIN_ID && !(name == "UpdateColor" && (owner == "com.nandbrew.shipyardexpansion" || owner == "com.nandbrew.nandtweaks")))
+                    if (owner != Plugin.PLUGIN_ID && !(name == "UpdateColor" && Outliners.Contains(owner)))
                     {
                         Plugin.Log.LogInfo("Doors, bollards and the like run every frame: " + owner + " adds to them.");
                         _buttons = false;

@@ -46,6 +46,7 @@ namespace SailwindPerformance
         internal static void Install(Harmony harmony)
         {
             harmony.Patch(AccessTools.Method(typeof(ShipItemLight), "OnLoad"), postfix: new HarmonyMethod(typeof(Lamps), nameof(Loaded)));
+            harmony.Patch(AccessTools.Method(typeof(Moon), "Update"), postfix: new HarmonyMethod(typeof(Lamps), nameof(MoonShadows)));
             if (Plugin.Generation < 2) return;
             foreach (ShipItemLight item in Resources.FindObjectsOfTypeAll<ShipItemLight>())
                 if (item.gameObject.scene.IsValid()) Loaded(item);
@@ -58,6 +59,13 @@ namespace SailwindPerformance
             foreach (Lamp l in All)
                 if (l.Item == __instance) return;
             All.Add(new Lamp { Item = __instance, Light = light });
+        }
+
+        /// <summary>The game sets the moon's shadows every frame, so they are back as soon as this doesn't take them.</summary>
+        private static void MoonShadows(Moon __instance)
+        {
+            if (Plugin.NoMoonShadows.Value)
+                __instance.moonlightWorld.shadows = LightShadows.None;
         }
 
         internal static void Clear()

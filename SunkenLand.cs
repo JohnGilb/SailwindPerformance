@@ -82,7 +82,7 @@ namespace SailwindPerformance
                 return;
             }
             if (Time.frameCount % LookEvery == 0) Look();
-            if ((Time.frameCount & 3) != 0) return;
+            if ((Time.frameCount & 15) != 0) return;
             float now = Time.unscaledTime;
             foreach (KeyValuePair<IslandHorizon, Rocks> pair in Stones)
                 if (pair.Value.Off.Count > 0 && (!pair.Key || pair.Key.transform.position.y + pair.Value.Top > Rising)) Raise(pair.Value);

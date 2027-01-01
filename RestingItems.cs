@@ -227,7 +227,7 @@ namespace SailwindPerformance
         // As CrateInventory.InsertItem leaves it. Its mover has nothing to do then, wherever the crate goes.
         private static bool IsCrated(Thing t) =>
             t.Mover.inStove && t.Mover.disableCol && t.Mover.attached && t.Item.gameObject.layer == 26 && !t.Item.held && t.Item.sold
-            && t.Item.currentActualBoat && !t.Mover.GetCurrentInventorySlot() && !t.Mover.GetCurrentBox();
+            && !t.Mover.GetCurrentInventorySlot() && !t.Mover.GetCurrentBox();
 
         // Its outline would stay on while it rests.
         private static bool IsLit(Thing t)

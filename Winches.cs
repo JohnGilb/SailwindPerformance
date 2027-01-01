@@ -32,7 +32,8 @@ namespace SailwindPerformance
         private static readonly HashSet<string> Friends = new HashSet<string>
         {
             Plugin.PLUGIN_ID, "com.breathinglateens.sailwind", "com.johngilb.kitesailmod", "pr0skynesis.sailinfo",
-            "com.zorkinian.virtualcrew", "com.swan.ship", "com.nandbrew.anchorimprovements"
+            "com.zorkinian.virtualcrew", "com.swan.ship", "com.nandbrew.anchorimprovements",
+            "com.pro1p.sailwind.junkandgaffadjustment", "DogEggz.ShipwrightTransport"
         };
 
         private static bool _ready;
@@ -52,8 +53,7 @@ namespace SailwindPerformance
                 Patches patches = Harmony.GetPatchInfo(name == "Update" ? update : AccessTools.Method(typeof(GoPointerButton), name));
                 if (patches == null) continue;
                 foreach (string owner in patches.Owners)
-                    // These two only change the outline of what is looked at.
-                    if (!Friends.Contains(owner) && !(name == "UpdateColor" && (owner == "com.nandbrew.shipyardexpansion" || owner == "com.nandbrew.nandtweaks")))
+                    if (!Friends.Contains(owner) && !(name == "UpdateColor" && Fittings.Outliners.Contains(owner)))
                     {
                         Plugin.Log.LogInfo("Winches run every frame: " + owner + " adds to them.");
                         return;

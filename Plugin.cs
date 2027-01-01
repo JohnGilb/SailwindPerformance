@@ -44,6 +44,7 @@ namespace SailwindPerformance
             Install("camera", () => MainCamera.Install(_harmony));
             Install("outline pass", () => OutlinePass.Install(_harmony));
             Install("ropes", () => Ropes.Install(_harmony));
+            Install("still ropes", () => StillRopes.Install(_harmony));
             Install("ship shadows", () => ShipShadows.Install(_harmony));
             Install("lamps", () => Lamps.Install(_harmony));
             Install("resting items", () => RestingItems.Install(_harmony));
@@ -87,11 +88,15 @@ namespace SailwindPerformance
                 Install("other mods", () => OtherMods.Install(_harmony));
                 Install("Harun Ship's paint", () => HarunPaint.Install(_harmony));
                 Install("Swan's files", () => SwanFiles.Install(_harmony));
+                Install("other mods' searches", () => ModSearches.Install(_harmony));
+                Install("other mods' turns", () => ModSearches.InstallTurns(_harmony));
                 Install("skies", () => Skies.Install(_harmony));
                 Install("food", () => Food.Install(_harmony));
                 Install("hammocks", () => Hammocks.Install(_harmony));
                 Install("winches", () => Winches.Install(_harmony));
                 Install("fittings' others", Fittings.CheckOthers);
+                Install("ropes of others", Ropes.FindOthers);
+                Install("still ropes of others", () => StillRopes.FindOthers(_harmony));
                 Install("far scripts", () => FarScripts.Install(_harmony));
                 Install("cargo", () => Cargo.Install(_harmony));
                 Install("free ships", () => FreeShips.Install(_harmony));
@@ -119,6 +124,9 @@ namespace SailwindPerformance
             Winches.Update,
             Fittings.Update,
             OtherMods.Update,
+            GuiLayout.Update,
+            StillRopes.Update,
+            ItemParts.Update,
             FarScripts.Update,
             FarEffects.Update,
             Shops.Update,
@@ -192,6 +200,7 @@ namespace SailwindPerformance
             Undo(report, "worker threads", JobWorkers.Clear);
             Undo(report, "memory", Memory.Clear);
             Undo(report, "paint camera", OutlinePass.RestorePaintCamera);
+            Undo(report, "item parts", ItemParts.Clear);
             Undo(report, "hidden things", Hidden.Clear);
             Undo(report, "tiny things", TinyThings.Clear);
             Undo(report, "people", People.Clear);
@@ -206,6 +215,7 @@ namespace SailwindPerformance
             Undo(report, "ship weight", ShipWeight.Clear);
             Undo(report, "shops", Shops.Clear);
             Undo(report, "crates", Crates.Clear);
+            Undo(report, "still ropes", StillRopes.Clear);
             Undo(report, "ropes", Ropes.Clear);
             Undo(report, "lamps", Lamps.Clear);
             Undo(report, "far islands", FarIslands.Clear);
@@ -213,6 +223,8 @@ namespace SailwindPerformance
             Undo(report, "sunken land", SunkenLand.Clear);
             Undo(report, "food", Food.Clear);
             Undo(report, "other mods", OtherMods.Clear);
+            Undo(report, "other mods' searches", ModSearches.Clear);
+            Undo(report, "windows", GuiLayout.Clear);
             Undo(report, "skies", Skies.Clear);
             Undo(report, "ocean timing", OceanTiming.Clear);
             Undo(report, "ocean patches", OceanPatches.Clear);

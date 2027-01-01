@@ -43,6 +43,13 @@ namespace SailwindPerformance
             internal readonly List<Piece> Pieces = new List<Piece>();
         }
 
+        /// <summary>Whether its shadow is among the combined ones, so that it casts none itself.</summary>
+        internal static bool Took(Renderer r)
+        {
+            Piece p;
+            return Known.TryGetValue(r.GetInstanceID(), out p) && p.In != null;
+        }
+
         private sealed class Source { internal Vector3[] Vertices, Normals; internal int[] Triangles; }
 
         private const float StillFor = 4f;
@@ -54,7 +61,8 @@ namespace SailwindPerformance
         private const int VerticesPerBatch = 30000;
         private const int MostBatches = 28;
         // Every piece is looked at once in this many frames.
-        private const int Round = 16;
+        private const int Round = 16;                       // all of them in this many frames, or in this many seconds if that is longer
+        private const float RoundFor = 0.25f;
         private const float Shifted = 0.005f * 0.005f;
         private const float Turned = 0.99999f;  // cosine of half the angle: about half a degree
 
@@ -113,7 +121,7 @@ namespace SailwindPerformance
                 _nextScan = now + ScanEvery;
                 Scan(now);
             }
-            for (int i = (Pieces.Count + Round - 1) / Round; i > 0 && Pieces.Count > 0; i--)
+            for (int i = Mathf.CeilToInt(Pieces.Count * Mathf.Min(1f / Round, Time.unscaledDeltaTime / RoundFor)); i > 0 && Pieces.Count > 0; i--)
             {
                 if (_next >= Pieces.Count) _next = 0;
                 if (Check(Pieces[_next], now)) _next++;
@@ -206,6 +214,7 @@ namespace SailwindPerformance
         // Solid all over and seen from the front only, so any solid material casts the same shadow.
         private static bool Plain(MeshRenderer r, Mesh mesh)
         {
+            if (StillRopes.IsOurs(r) || ItemParts.IsOurs(r)) return false;
             Material[] materials = r.sharedMaterials;
             if (materials.Length < mesh.subMeshCount) return false;
             foreach (Material m in materials)

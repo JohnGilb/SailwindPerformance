@@ -39,6 +39,8 @@ namespace SailwindPerformance
         {
             Type t = AccessTools.TypeByName("EconomyOverhaul.CargoCondition");
             if (t == null) return;
+            // Since late 2026 EconomyOverhaul sees to all its cargo from one place, and spares it itself.
+            if (AccessTools.DeclaredMethod(t, "LateUpdate") == null) return;
             FieldInfo every = AccessTools.DeclaredField(t, "PoseEvery");
             if (every == null || !every.IsLiteral || (int)every.GetRawConstantValue() != Turns) throw new MissingFieldException(t.Name, "PoseEvery");
             _settled = Field<bool>(t, "settled");

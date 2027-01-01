@@ -129,6 +129,11 @@
     <Compile Include="FarIslands.cs" />
     <Compile Include="Resumable.cs" />
     <Compile Include="ILBody.cs" />
+    <Compile Include="GuiLayout.cs" />
+    <Compile Include="ModSearches.cs" />
+    <Compile Include="StillRopes.cs" />
+    <Compile Include="ItemParts.cs" />
+    <Compile Include="RopeBundles.cs" />
     <Compile Include="IslandBuilds.cs" />
     <Compile Include="IslandBuildList.cs" />
     <Compile Include="SeaFloor.cs" />
