@@ -20,6 +20,7 @@ namespace SailwindPerformance
         private const string Computer = "5. Processor and memory";
         internal const string GameLoad = "6. Game Load";
         internal const string ModLoad = "7. Mod Load";
+        private const string Noticed = "8. Behavior changes you will notice";
 
         /// <summary>One setting for several mods, until each got its own.</summary>
         private const string SmallJobs = "Small jobs of other mods less often";
@@ -49,6 +50,8 @@ namespace SailwindPerformance
         public static ConfigEntry<bool> HoldFarEffects;
         public static ConfigEntry<bool> CheaperSkies;
         public static ConfigEntry<bool> NearSeaFloor;
+
+        public static ConfigEntry<bool> SimplerLights;
 
         public static ConfigEntry<bool> SeparateShips;
         public static ConfigEntry<bool> SeparateLand;
@@ -118,6 +121,7 @@ namespace SailwindPerformance
                 BindComputer();
                 BindGameLoad();
                 BindModLoad();
+                BindNoticed();
                 // Only now: several settings may take over the same one.
                 foreach (ConfigDefinition from in _carried) _unclaimed.Remove(from);
             }
@@ -205,6 +209,15 @@ namespace SailwindPerformance
                 "Turn off if waves run through land, or shallow water looks deep.\n" +
                 "The ocean draws the sea floor of every island in the world into its depth maps each frame, though the maps reach only a " +
                 "kilometre around you. This draws those in reach.");
+        }
+
+        private void BindNoticed()
+        {
+            SimplerLights = Setting(Noticed, "Simpler Lights", false,
+                "Turn on if nights are slow on a ship with many lanterns.\n" +
+                "Only the 4 lanterns nearest to you cast shadows, and each thing is lit fully by the 4 strongest lamps on it; the light of the " +
+                "others is worked out in a simpler way. What you will notice: the deck looks a little duller and flatter at night, and some " +
+                "light shines through walls, decks and the hull.");
         }
 
         private void BindActs()

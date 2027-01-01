@@ -12,6 +12,7 @@ Sailwind is mostly limited by the processor, so that is where the savings are:
 - **People:** draws each person as one mesh instead of 13 to 17, and switches the unused pieces off.
 - **Crews of your other ships:** shown as they stood within the last second once they are too small to see them breathe, instead of being bent into their pose every frame.
 - **Lantern shadows:** everything lying still on your ship casts its shadow through a few combined meshes instead of piece by piece, crates and barrels with a simple box or barrel shape. Optionally, ropes cast none at night (off by default).
+- **Many lanterns:** optionally (*Simpler Lights*, off by default), only the 4 lanterns nearest to you cast shadows, and each thing is lit fully by only the 4 strongest lamps on it. Nights look a little duller, and some light shines through walls and decks.
 - **Far lanterns:** optionally, the light of lanterns on ships over 80 m away is worked out in a simpler way (off by default, since it shows: it reaches sails and quays through the decks).
 - **Ropes:** works out a rope's shape only when one of its ends has moved, and less often for ropes out of sight.
 - **Items, shops and crates:** lets things that are lying still, on land or aboard, and the goods of shops shut for the night, stop checking every frame whether they have moved. At sea, those out of reach cannot be touched until you come near.
@@ -46,6 +47,7 @@ Each change has its own setting, in the mod's config file or in game with a BepI
 - **Processor and memory:** which cores the game uses, and when memory is cleaned up.
 - **Game Load:** what launching and loading a save do faster in general, and the notice about it.
 - **Mod Load:** the same for single mods: Cape Mercy, Harun Ship, Swan, Tamarack Island and Terra Incognita, and every mod with unpacked copies of its files. Each names its mod.
+- **Behavior changes you will notice:** faster, but it shows. Off until you turn it on.
 
 The likeliest causes come first under each heading, and each description starts with what you would notice. Settings from an older version are carried over.
 
