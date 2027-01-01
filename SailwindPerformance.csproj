@@ -114,6 +114,7 @@
     <Compile Include="Plugin.cs" />
     <Compile Include="Settings.cs" />
     <Compile Include="CoreAffinity.cs" />
+    <Compile Include="GraphicsJobs.cs" />
     <Compile Include="OutlinePass.cs" />
     <Compile Include="TinyThings.cs" />
     <Compile Include="MainCamera.cs" />

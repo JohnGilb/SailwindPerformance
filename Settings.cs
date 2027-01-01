@@ -108,9 +108,14 @@ namespace SailwindPerformance
         internal sealed class ConfigurationManagerAttributes
         {
             public int? Order;
+            public bool? ReadOnly;
+            public bool? HideDefaultButton;
+            public Action<ConfigEntryBase> CustomDrawer;
         }
 
         private int _order;
+        private string _graphicsJobs;
+        private bool _graphicsJobsFine;
         private Dictionary<ConfigDefinition, string> _unclaimed;
         private readonly List<ConfigDefinition> _carried = new List<ConfigDefinition>();
 
@@ -389,6 +394,7 @@ namespace SailwindPerformance
 
         private void BindComputer()
         {
+            ShowGraphicsJobs();
             Cores = Setting(Computer, "Cores", CoreMode.Auto,
                 "Set to Off if the game runs slower with this mod, or other programs do while you play.\n" +
                 "Which processor cores the game may use.\n" +
@@ -410,6 +416,24 @@ namespace SailwindPerformance
                 "Turn off if the computer runs short of memory in long sessions, or the game stops for a moment when you pause or sleep.\n" +
                 "After each autosave the game looks for things it no longer uses, half a second of standing still. This leaves that " +
                 "until you next sleep or pause. The save itself is the same.");
+        }
+
+        /// <summary>Not a setting: says whether the launch option was given right. Written anew at every launch, in the file too.</summary>
+        private void ShowGraphicsJobs()
+        {
+            _graphicsJobsFine = GraphicsJobs.Check(Environment.GetCommandLineArgs(), out _graphicsJobs);
+            Config.Bind(Computer, "Graphics jobs", "", new ConfigDescription(
+                "Only shows how the game was started; changing it here does nothing.\n" +
+                "With the launch option -force-gfx-jobs legacy, Unity spreads drawing over several threads, which helps most where " +
+                "much is drawn, as in a harbour or among lanterns at night. Unity calls it experimental in this version: take it out again " +
+                "if the game crashes or draws things wrong. In Steam: right-click Sailwind, Properties, General, Launch Options.",
+                null, new ConfigurationManagerAttributes
+                {
+                    Order = _order--,
+                    ReadOnly = true,
+                    HideDefaultButton = true,
+                    CustomDrawer = _ => UnityEngine.GUILayout.Label(_graphicsJobs, UnityEngine.GUILayout.ExpandWidth(true)),
+                })).Value = _graphicsJobs;
         }
 
         private ConfigEntry<T> Setting<T>(string heading, string name, T byDefault, string description, AcceptableValueBase allowed = null, string was = null)

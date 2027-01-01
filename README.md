@@ -42,6 +42,18 @@ Sailwind is mostly limited by the processor, so that is where the savings are:
 - **Memory:** cleaned up less often and preferably while you sleep, and autosaves stop the game for about half as long.
 - **Ship weight:** adds up the weight of what is aboard from what has moved, instead of asking everything each time.
 
+## Optional: graphics jobs
+
+For more speed, let Unity spread drawing over several threads. In Steam, right-click Sailwind, choose *Properties*, and under *General* put this in *Launch Options*:
+
+```
+-force-gfx-jobs legacy
+```
+
+To see whether you got it right, start the game and look at *Graphics jobs* under *Processor and memory* in the mod's settings. It says *Set correctly*, *Not set correctly* and why, or *Off*. The same line is in `BepInEx/LogOutput.log`. It tells how the game was started; Unity does not tell mods whether it then uses them.
+
+Unity calls this experimental in the version Sailwind uses. Take it out again if the game crashes or draws things wrong.
+
 ## If something goes wrong
 
 Each change has its own setting, in the mod's config file or in game with a BepInEx configuration manager. They take effect at once unless the description says otherwise, so you can turn one off and see whether the problem goes. The headings tell you where to look:
@@ -50,7 +62,7 @@ Each change has its own setting, in the mod's config file or in game with a BepI
 - **If something looks wrong:** people, shadows, ropes, islands, flames, sky and sea.
 - **If something acts wrong:** ships, items, shops, harbours, winches, doors, sails and food. If another mod cannot find your ship, try *Ships apart from the world* or *Far islands apart from the world*.
 - **Other mods:** changes to the work of Breathing Lateens, Cape Mercy, Custom Item Spawner, EconomyOverhaul, Firewood Bundle, Hanging Hammock, Hooks Hang More, Performance Tweaks, Realistic Skies, Sailwind Radio, and Tobacco Pot and Cigars, and to all that draw windows. Each names its mod.
-- **Processor and memory:** which cores the game uses, and when memory is cleaned up.
+- **Processor and memory:** whether graphics jobs are set correctly (see above), which cores the game uses, and when memory is cleaned up.
 - **Game Load:** what launching and loading a save do faster in general, and the notice about it.
 - **Mod Load:** the same for single mods: Cape Mercy, Harun Ship, Swan, Tamarack Island and Terra Incognita, and every mod with unpacked copies of its files. Each names its mod.
 - **Behavior changes you will notice:** faster, but it shows. Off until you turn it on.

@@ -60,9 +60,8 @@ namespace SailwindPerformance
             Install("sunken land", () => SunkenLand.Install(_harmony));
             Install("far islands", () => FarIslands.Install(_harmony));
 
-            bool jobs = Array.Exists(Environment.GetCommandLineArgs(), a => a.Equals("-force-gfx-jobs", StringComparison.OrdinalIgnoreCase));
-            Log.LogInfo(jobs ? "Graphics jobs: requested on the command line."
-                : "Graphics jobs: off. For more speed, add  -force-gfx-jobs legacy  to the game's Steam launch options (experimental in this Unity version).");
+            if (_graphicsJobsFine) Log.LogInfo("Graphics jobs: " + _graphicsJobs);
+            else Log.LogWarning("Graphics jobs: " + _graphicsJobs);
         }
 
         private static void Install(string what, Action install)
